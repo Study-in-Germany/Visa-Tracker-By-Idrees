@@ -75,8 +75,12 @@ export default function AuthLayout({
               <LogoMark size={28} />
               <span className="text-sm font-semibold text-ink-900">Visa Tracker</span>
             </Link>
-            <Link href="/tracker" className="inline-flex min-h-[40px] items-center text-xs font-medium text-ink-700 hover:text-ink-900 hover:underline">
-              Browse My Journey
+            <Link
+              href="/overview"
+              aria-label="Close and go back to Overview"
+              className="grid h-10 w-10 place-items-center rounded-full border border-line text-ink-700 hover:bg-paper-sunk hover:text-ink-900"
+            >
+              <Icon name="close" size={20} />
             </Link>
           </div>
 

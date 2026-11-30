@@ -34,7 +34,7 @@ export interface RouteMeta {
 const AUTH_VISA_TRACKING: NavSection = {
   title: "Visa tracking",
   items: [
-    { href: "/", label: "Overview", icon: "grid", exact: true },
+    { href: "/overview", label: "Overview", icon: "grid", exact: true },
     { href: "/dashboard", label: "My dashboard", icon: "dashboard", exact: true },
     { href: "/tracker", label: "My Journey", icon: "route" },
     { href: "/analytics", label: "Analytics", icon: "chart" },
@@ -67,7 +67,7 @@ const COMMUNITY_SECTION: NavSection = {
 const GUEST_VISA_TRACKING: NavSection = {
   title: "Visa tracking",
   items: [
-    { href: "/", label: "Overview", icon: "grid", exact: true },
+    { href: "/overview", label: "Overview", icon: "grid", exact: true },
     { href: "/tracker", label: "My Journey", icon: "route" },
     { href: "/analytics", label: "Analytics", icon: "chart" },
     { href: "/queue-progress", label: "Queue progress", icon: "queue" },
@@ -89,6 +89,19 @@ const ADMIN_SECTIONS: NavSection[] = [
   },
   { title: "Content", items: [{ href: "/admin/announcements", label: "Announcements", icon: "megaphone" }] },
   {
+    title: "Email Broadcasts",
+    items: [
+      { href: "/admin/email", label: "Overview", icon: "mail", exact: true },
+      { href: "/admin/email/campaigns", label: "Campaigns", icon: "send" },
+      { href: "/admin/email/compose", label: "Create Broadcast", icon: "edit" },
+      { href: "/admin/email/templates", label: "Templates", icon: "layers" },
+      { href: "/admin/email/audience", label: "Audience", icon: "users" },
+      { href: "/admin/email/resources", label: "Resource Library", icon: "folder" },
+      { href: "/admin/email/analytics", label: "Analytics", icon: "chart" },
+      { href: "/admin/email/settings", label: "Email Settings", icon: "cog" },
+    ],
+  },
+  {
     title: "System",
     items: [
       { href: "/admin/imports", label: "Update data", icon: "layers" },
@@ -100,15 +113,19 @@ const ADMIN_SECTIONS: NavSection[] = [
   {
     title: "Public site",
     items: [
-      { href: "/", label: "Overview", icon: "grid", exact: true, external: true },
+      { href: "/overview", label: "Overview", icon: "grid", exact: true, external: true },
       { href: "/tracker", label: "My Journey", icon: "route", external: true },
       { href: "/analytics", label: "Analytics", icon: "chart", external: true },
     ],
   },
 ];
 
-export function getNavSections(inAdmin: boolean, role: SessionInfo["role"]): NavSection[] {
-  if (inAdmin) return ADMIN_SECTIONS;
+export function getNavSections(inAdmin: boolean, role: SessionInfo["role"], canManageAdmins = false): NavSection[] {
+  if (inAdmin) {
+    if (!canManageAdmins) return ADMIN_SECTIONS;
+    // Administrators sits directly under Settings, only for people allowed to manage accounts.
+    return ADMIN_SECTIONS.map((s) => (s.title === "System" ? { ...s, items: s.items.flatMap((i) => (i.href === "/admin/settings" ? [i, { href: "/admin/administrators", label: "Administrators", icon: "shield" as IconName }] : [i])) } : s));
+  }
   if (role === "applicant") return [AUTH_VISA_TRACKING, AUTH_MY_ACCOUNT, COMMUNITY_SECTION];
   return [GUEST_VISA_TRACKING, COMMUNITY_SECTION];
 }
@@ -117,17 +134,17 @@ export function getMobileBottomNavItems(role: SessionInfo["role"]): NavItem[] {
   if (role === "applicant") {
     return [
       { href: "/dashboard", label: "Dashboard", icon: "dashboard", exact: true },
-      { href: "/", label: "Overview", icon: "grid", exact: true },
+      { href: "/overview", label: "Overview", icon: "grid", exact: true },
       { href: "/tracker", label: "My Journey", icon: "route" },
       { href: "/analytics", label: "Analytics", icon: "chart" },
       { href: "/more", label: "More", icon: "menu" },
     ];
   }
   return [
-    { href: "/", label: "Overview", icon: "grid", exact: true },
+    { href: "/overview", label: "Overview", icon: "grid", exact: true },
     { href: "/tracker", label: "My Journey", icon: "route" },
     { href: "/analytics", label: "Analytics", icon: "chart" },
-    { href: "/calculator", label: "Timeline", icon: "calculator" },
+    { href: "/login", label: "Login", icon: "user" },
     { href: "/more", label: "More", icon: "menu" },
   ];
 }
@@ -137,14 +154,20 @@ const FOCUSED_ROUTES = new Set([
   "/login",
   "/register",
   "/admin/login",
+  "/admin/forgot-password",
+  "/admin/reset-password",
+  "/admin/verify-email",
+  "/admin/change-password",
   "/forgot-access-code",
   "/unsubscribe",
   "/accommodation/new",
-  "/landing-page",
 ]);
 
 export function isFocusedWorkflowRoute(pathname: string): boolean {
   if (FOCUSED_ROUTES.has(pathname)) return true;
+  if (pathname === "/" || pathname === "/german-classes") return true;
+  if (pathname === "/landing-page" || pathname.startsWith("/landing-page/")) return true;
+  if (pathname.startsWith("/email/")) return true;
   if (/^\/accommodation\/[^/]+\/edit$/.test(pathname)) return true;
   return false;
 }
@@ -161,7 +184,7 @@ export function getRouteMeta(pathname: string, role: SessionInfo["role"]): Route
       searchMode: "none",
       showBottomNav: false,
       parentLabel: "Overview",
-      parentHref: "/",
+      parentHref: "/overview",
     };
   }
   if (pathname === "/accommodation/new" || /^\/accommodation\/[^/]+\/edit$/.test(pathname)) {
@@ -226,9 +249,21 @@ export function getRouteMeta(pathname: string, role: SessionInfo["role"]): Route
       showBottomNav: true,
     };
   }
+  if (pathname.startsWith("/admin/email")) {
+    const titles: Record<string, string> = { "/admin/email": "Email Broadcasts", "/admin/email/campaigns": "Campaigns", "/admin/email/templates": "Templates", "/admin/email/audience": "Audience", "/admin/email/resources": "Resource Library", "/admin/email/analytics": "Email analytics", "/admin/email/settings": "Email settings" };
+    if (pathname.startsWith("/admin/email/compose") || /^\/admin\/email\/campaigns\/[^/]+/.test(pathname)) {
+      return { title: pathname.startsWith("/admin/email/compose") ? "Create Broadcast" : "Campaign", headerKind: "secondary", searchMode: "none", showBottomNav: false, parentLabel: "Campaigns", parentHref: "/admin/email/campaigns" };
+    }
+    const search: Record<string, string> = { "/admin/email/campaigns": "Search campaigns", "/admin/email/templates": "Search templates", "/admin/email/audience": "Search email or name", "/admin/email/resources": "Search resources" };
+    const ph = search[pathname];
+    return ph
+      ? { title: titles[pathname], headerKind: "main", searchMode: "local", searchPlaceholder: ph, searchLabel: ph, showBottomNav: true }
+      : { title: titles[pathname] || "Email Broadcasts", headerKind: "main", searchMode: "none", showBottomNav: true };
+  }
   if (pathname === "/admin/imports") return { title: "Update data", headerKind: "main", searchMode: "none", showBottomNav: true };
   if (pathname === "/admin/import") return { title: "Import applicants", headerKind: "main", searchMode: "none", showBottomNav: true };
   if (pathname === "/admin/forecasting") return { title: "Forecasting & evidence", headerKind: "main", searchMode: "none", showBottomNav: true };
+  if (pathname === "/admin/administrators") return { title: "Administrators", headerKind: "main", searchMode: "local", searchPlaceholder: "Search administrators", searchLabel: "Search administrators", showBottomNav: true };
   if (pathname === "/admin/settings") return { title: "Settings", headerKind: "main", searchMode: "none", showBottomNav: true };
   if (pathname === "/admin") return { title: "Dashboard", headerKind: "main", searchMode: "global", showBottomNav: true };
 
@@ -310,10 +345,10 @@ export function getRouteMeta(pathname: string, role: SessionInfo["role"]): Route
     return { title: "Timeline calculator", headerKind: "main", searchMode: "none", showBottomNav: true };
   }
   if (pathname === "/queue-progress") {
-    return { title: "Queue progress", headerKind: "secondary", searchMode: "global", showBottomNav: true, parentLabel: "Overview", parentHref: "/" };
+    return { title: "Queue progress", headerKind: "secondary", searchMode: "global", showBottomNav: true, parentLabel: "Overview", parentHref: "/overview" };
   }
   if (pathname === "/announcements") {
-    return { title: "Announcements", headerKind: "secondary", searchMode: "none", showBottomNav: true, parentLabel: "Overview", parentHref: "/" };
+    return { title: "Announcements", headerKind: "secondary", searchMode: "none", showBottomNav: true, parentLabel: "Overview", parentHref: "/overview" };
   }
   if (pathname === "/universities") {
     return {

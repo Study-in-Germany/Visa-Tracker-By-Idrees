@@ -62,7 +62,7 @@ test("mobile bottom navigation returns 5 tabs tailored to authentication role", 
     authed.map((i) => ({ label: i.label, href: i.href })),
     [
       { label: "Dashboard", href: "/dashboard" },
-      { label: "Overview", href: "/" },
+      { label: "Overview", href: "/overview" },
       { label: "My Journey", href: "/tracker" },
       { label: "Analytics", href: "/analytics" },
       { label: "More", href: "/more" },
@@ -74,17 +74,27 @@ test("mobile bottom navigation returns 5 tabs tailored to authentication role", 
   assert.deepEqual(
     guest.map((i) => ({ label: i.label, href: i.href })),
     [
-      { label: "Overview", href: "/" },
+      { label: "Overview", href: "/overview" },
       { label: "My Journey", href: "/tracker" },
       { label: "Analytics", href: "/analytics" },
-      { label: "Timeline", href: "/calculator" },
+      { label: "Login", href: "/login" },
       { label: "More", href: "/more" },
     ],
   );
 });
 
 test("focused workflow routes exclude shell chrome and hide bottom navigation", () => {
-  for (const path of ["/submit", "/login", "/register", "/accommodation/new", "/accommodation/abc/edit"]) {
+  for (const path of [
+    "/submit",
+    "/login",
+    "/register",
+    "/accommodation/new",
+    "/accommodation/abc/edit",
+    "/",
+    "/german-classes",
+    "/landing-page",
+    "/landing-page/german-classes",
+  ]) {
     assert.equal(isFocusedWorkflowRoute(path), true, `expected ${path} to be a focused workflow route`);
   }
   assert.equal(isFocusedWorkflowRoute("/tracker"), false);
@@ -98,12 +108,12 @@ test("focused workflow routes exclude shell chrome and hide bottom navigation", 
 });
 
 test("route metadata assigns global, local, and secondary headers consistently", () => {
-  const overviewGuest = getRouteMeta("/", "guest");
+  const overviewGuest = getRouteMeta("/overview", "guest");
   assert.equal(overviewGuest.headerKind, "main");
   assert.equal(overviewGuest.searchMode, "global");
   assert.equal(overviewGuest.contextualAction?.href, "/submit");
 
-  const overviewAuthed = getRouteMeta("/", "applicant");
+  const overviewAuthed = getRouteMeta("/overview", "applicant");
   assert.equal(overviewAuthed.contextualAction, undefined);
 
   const trackerMeta = getRouteMeta("/tracker", "applicant");
