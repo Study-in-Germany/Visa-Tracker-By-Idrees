@@ -13,6 +13,7 @@ import LandingNavbar from "@/components/landing/layout/LandingNavbar";
 import SmoothScrollProvider from "@/components/landing/layout/SmoothScrollProvider";
 import FooterExperience from "@/components/landing/sections/FooterExperience";
 import GermanEnrollmentForm from "@/components/landing/sections/GermanEnrollmentForm";
+import MeetingPlatformLogos from "@/components/landing/ui/MeetingPlatformLogos";
 import TeacherGallery from "@/components/landing/sections/TeacherGallery";
 import LanguageJourney from "@/components/landing/sections/LanguageJourney";
 import LiveCohorts from "@/components/landing/sections/LiveCohorts";
@@ -20,16 +21,6 @@ import type { Teacher } from "@/components/landing/config/teacher-stories";
 
 const focusRing =
   "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#151515]";
-
-function ZoomLogo({ size = 28 }: { size?: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 48 48" aria-hidden="true">
-      <rect width="48" height="48" rx="10" fill="#0B5CFF" />
-      <path d="M9 18a3 3 0 0 1 3-3h14a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3H12a3 3 0 0 1-3-3Z" fill="#fff" />
-      <path d="m32 21.2 6.2-4.3a1 1 0 0 1 1.6.8v12.6a1 1 0 0 1-1.6.8L32 26.8Z" fill="#fff" />
-    </svg>
-  );
-}
 
 function GermanClassesContent({ teachers }: { teachers: Teacher[] }) {
   const heroPhoto = LANDING_PHOTOS.germanClassEditorial;
@@ -98,9 +89,9 @@ function GermanClassesContent({ teachers }: { teachers: Teacher[] }) {
             className="mt-8 grid grid-cols-1 divide-y divide-[#151515]/12 border-y border-[#151515]/12 md:grid-cols-3 md:divide-x md:divide-y-0"
           >
             <div className="flex items-center gap-4 py-5 md:pr-6">
-              <ZoomLogo />
+              <MeetingPlatformLogos />
               <p className="text-[15px] font-semibold text-[#151515]">
-                Live classes on Zoom
+                Live classes on Zoom &amp; Google Meet
                 <span className="block text-[13px] font-normal text-[#686866]">Join from anywhere</span>
               </p>
             </div>

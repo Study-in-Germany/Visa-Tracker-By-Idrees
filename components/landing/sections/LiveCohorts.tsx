@@ -4,6 +4,7 @@ import { motion } from "framer-motion";
 import WhatsAppBrandIcon from "@/components/whatsapp/WhatsAppBrandIcon";
 import { GERMAN_CLASSES_PAGE_COPY } from "../config/landing-content";
 import { useReducedMotion } from "../hooks/useReducedMotion";
+import MeetingPlatformLogos from "../ui/MeetingPlatformLogos";
 
 type Line = { who: "teacher" | "student"; de: string; en: string; mark?: string };
 
@@ -33,16 +34,6 @@ function Mark({ text, mark }: { text: string; mark?: string }) {
       <mark className="bg-transparent font-semibold text-inherit underline decoration-[#C83228] decoration-2 underline-offset-4">{mark}</mark>
       {b}
     </>
-  );
-}
-
-function ZoomLogo() {
-  return (
-    <svg width="26" height="26" viewBox="0 0 48 48" aria-hidden="true">
-      <rect width="48" height="48" rx="10" fill="#0B5CFF" />
-      <path d="M9 18a3 3 0 0 1 3-3h14a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3H12a3 3 0 0 1-3-3Z" fill="#fff" />
-      <path d="m32 21.2 6.2-4.3a1 1 0 0 1 1.6.8v12.6a1 1 0 0 1-1.6.8L32 26.8Z" fill="#fff" />
-    </svg>
   );
 }
 
@@ -110,12 +101,12 @@ export default function LiveCohorts() {
           </ul>
         </Row>
 
-        <Row n="03" title="Learn together, live" line="Live classes on Zoom. Enroll and get batch dates on WhatsApp.">
+        <Row n="03" title="Learn together, live" line="Live classes on Zoom and Google Meet. Enroll and get batch dates on WhatsApp.">
           <div className="max-w-[520px]">
             <div className="flex items-center gap-3">
-              <ZoomLogo />
+              <MeetingPlatformLogos size={26} />
               <p className="text-[15px] font-semibold text-[#151515]">
-                Live on Zoom <span className="font-normal text-[#686866]">· join from anywhere</span>
+                Live on Zoom &amp; Google Meet <span className="font-normal text-[#686866]">· join from anywhere</span>
               </p>
             </div>
             <div className="mt-5 grid grid-cols-7 gap-1.5 text-center" aria-hidden="true">
