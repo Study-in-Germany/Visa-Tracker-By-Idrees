@@ -402,7 +402,7 @@ export default function LandingNavbar({
                   className="hidden text-[12px] font-normal min-[1536px]:inline"
                   style={{ color: mutedText }}
                 >
-                  by Idress
+                  by Idrees
                 </span>
               </span>
             </a>

@@ -28,7 +28,7 @@ export const CONTACT_LIMITS = {
 } as const;
 
 /** Sender name used in the WhatsApp message and admin email. */
-export const CONTACT_BRAND = "Study in Germany by Idress";
+export const CONTACT_BRAND = "Study in Germany by Idrees";
 
 // Deliberately simple: the mail server is the final judge. Rejects whitespace, missing parts and control characters.
 export const EMAIL_PATTERN = /^[^\s@<>()[\]\\,;:"]+@[^\s@<>()[\]\\,;:"]+\.[A-Za-z]{2,}$/;

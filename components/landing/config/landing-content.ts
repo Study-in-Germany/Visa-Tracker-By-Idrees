@@ -93,25 +93,25 @@ export const LANDING_PHOTOS = {
     src: "/landing/photography/german-class-editorial.webp",
     title: "Live German Conversation",
     alt: "Students practicing German together around a sunlit seminar table with notebooks and coffee",
-    credit: "Study in Germany by Idress",
+    credit: "Study in Germany by Idrees",
   },
   studentLifeCampus: {
     src: "/landing/photography/student-life-campus.webp",
     title: "German Campus Courtyard",
     alt: "University students walking across a sunlit historic German sandstone courtyard",
-    credit: "Study in Germany by Idress",
+    credit: "Study in Germany by Idrees",
   },
   futureEcosystem: {
     src: "/landing/photography/future-ecosystem-editorial.webp",
     title: "Study Pavilion at Dawn",
     alt: "Minimalist glass and concrete German university study pavilion overlooking a European city at dawn",
-    credit: "Study in Germany by Idress",
+    credit: "Study in Germany by Idrees",
   },
   berlinEveningFooter: {
     src: "/landing/photography/berlin-evening-footer.webp",
     title: "Berlin Twilight",
     alt: "Twilight view of Berlin city architecture along the Spree river with warm window lights",
-    credit: "Study in Germany by Idress",
+    credit: "Study in Germany by Idrees",
   },
   trackerOverview: {
     src: trackerOverviewReal,
@@ -364,7 +364,7 @@ export const NAV_ENTRIES: NavEntry[] = [
 ];
 
 export const HERO_COPY = {
-  eyebrow: "STUDY IN GERMANY BY IDRESS",
+  eyebrow: "STUDY IN GERMANY BY IDREES",
   headlineLineOne: "Your future.",
   headlineLineTwo: "Made in Germany.",
   supporting:
@@ -556,7 +556,7 @@ export const ACCOMMODATION_COPY = {
 };
 
 export const GERMAN_CLASSES_PAGE_COPY = {
-  eyebrow: "DEUTSCH MIT IDRESS",
+  eyebrow: "DEUTSCH MIT IDREES",
   headline: "Learn German. Live Germany.",
   intro:
     "Live, instructor-led German courses designed to prepare you for university, everyday conversations, and life in Germany.",
@@ -601,7 +601,7 @@ export const GERMAN_CLASSES_PAGE_COPY = {
   channels: WHATSAPP_CHANNELS,
   communities: WHATSAPP_COMMUNITIES,
   whatsappDirectUrl: `https://wa.me/${whatsappSupport.phone}?text=${encodeURIComponent(
-    "Hi Idress, I would like details about upcoming German language course batches."
+    "Hi Idrees, I would like details about upcoming German language course batches."
   )}`,
   directPhone: whatsappSupport.displayPhone,
 };
@@ -673,5 +673,5 @@ export const FOOTER_COPY = {
     { label: "About & disclaimer", href: "/about" },
     { label: "Privacy notice", href: "/about#privacy" },
   ],
-  copyright: `© ${new Date().getFullYear()} Study in Germany by Idress. Independent student platform.`,
+  copyright: `© ${new Date().getFullYear()} Study in Germany by Idrees. Independent student platform.`,
 };

@@ -70,7 +70,7 @@ test("WhatsApp number is digits only and the URL uses the configured admin numbe
 test("WhatsApp message is composed from the form and survives encoding", () => {
   const f = { name: "Aisha Khan", category: "ACCOMMODATION", subject: "Rooms in Berlin & Bonn", message: "Line one\nLine two — ünï" };
   const text = buildWhatsAppMessage(f);
-  assert.match(text, /^Hello! I'm contacting you through Study in Germany by Idress\./);
+  assert.match(text, /^Hello! I'm contacting you through Study in Germany by Idrees\./);
   assert.match(text, /Name: Aisha Khan/);
   assert.match(text, /Category: Accommodation/);
   assert.match(text, /Subject: Rooms in Berlin & Bonn/);

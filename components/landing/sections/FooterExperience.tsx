@@ -98,7 +98,7 @@ export default function FooterExperience() {
               <img src="/icons/icon-192.png" alt="" width={56} height={56} className="h-12 w-12 shrink-0 rounded-full md:h-14 md:w-14" />
               <span className="flex flex-col">
                 <span className="text-[clamp(1.6rem,2.8vw,2.4rem)] font-semibold leading-[1.05] tracking-[-0.03em]">Study in Germany</span>
-                <span className="mt-1 text-[14px] font-normal text-[#A5A5A5]">by Idress</span>
+                <span className="mt-1 text-[14px] font-normal text-[#A5A5A5]">by Idrees</span>
               </span>
             </Link>
             <div className="mt-5 md:mt-8">

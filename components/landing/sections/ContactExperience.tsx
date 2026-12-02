@@ -346,7 +346,7 @@ export default function ContactExperience({ whatsappPhone }: { whatsappPhone: st
                   <div className={`transition-opacity duration-500 ${sending ? "pointer-events-none opacity-50" : ""}`}>
                     <Row label="To">
                       <p className="pb-2.5 pt-1 text-[18px] font-medium leading-[1.35] tracking-[-0.01em] md:text-[21px]">
-                        Study in Germany by Idress
+                        Study in Germany by Idrees
                       </p>
                     </Row>
 

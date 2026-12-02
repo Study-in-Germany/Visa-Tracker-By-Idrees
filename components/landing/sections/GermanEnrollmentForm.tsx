@@ -27,7 +27,7 @@ export default function GermanEnrollmentForm() {
       return;
     }
     const text = [
-      `Hi Idress, my name is ${name.trim()}.`,
+      `Hi Idrees, my name is ${name.trim()}.`,
       `I'm interested in the German course. Level: ${level}.`,
       note.trim() && `Details: ${note.trim()}`,
     ]

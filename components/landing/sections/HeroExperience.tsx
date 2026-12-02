@@ -81,7 +81,7 @@ export default function HeroExperience() {
     <section
       id="arrival"
       ref={sectionRef}
-      aria-label="Study in Germany by Idress introduction"
+      aria-label="Study in Germany by Idrees introduction"
       className="relative flex min-h-[100svh] w-full flex-col justify-center overflow-hidden pt-28 pb-14 md:pt-24 md:pb-20"
     >
       {/* Right 30-35% exclusive zone: photographic Drift Wall */}

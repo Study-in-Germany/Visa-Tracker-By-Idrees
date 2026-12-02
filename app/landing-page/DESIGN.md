@@ -1,4 +1,4 @@
-# Study in Germany by Idress — Design Architecture & Creative Research (`DESIGN.md`)
+# Study in Germany by Idrees — Design Architecture & Creative Research (`DESIGN.md`)
 
 This document records the brand strategy, verified creative web research, visual design tokens, project-specific skill overrides, and anti-AI-slop audit rules governing `/landing-page`.
 
@@ -7,8 +7,8 @@ This document records the brand strategy, verified creative web research, visual
 ## 1. Brand Strategy (Part A — `landing-page-design`)
 
 - **Audience (ICP):** Prospective international students (primarily in Pakistan, applying to Islamabad and Karachi consulates) preparing to learn German, apply to public German universities, navigate the student visa queue, and settle into university life in Germany.
-- **Primary Offer:** Structured preparation for studying in Germany with **Study in Germany by Idress** — German language classes (A1 to B1 pathways), university and programme discovery, student visa preparation, live community-tracked embassy queue transparency, and arrival guidance.
-- **Primary Conversion Action:** Contacting Idress directly on WhatsApp (`+92 348 6587556`) to discuss preparation or German course enrollment, with direct secondary navigation to the live **Visa Tracker** (`/tracker`) and existing platform tools (`/universities`, `/programmes`, `/calculator`, `/accommodation`, `/analytics`, `/resources`, `/about`).
+- **Primary Offer:** Structured preparation for studying in Germany with **Study in Germany by Idrees** — German language classes (A1 to B1 pathways), university and programme discovery, student visa preparation, live community-tracked embassy queue transparency, and arrival guidance.
+- **Primary Conversion Action:** Contacting Idrees directly on WhatsApp (`+92 348 6587556`) to discuss preparation or German course enrollment, with direct secondary navigation to the live **Visa Tracker** (`/tracker`) and existing platform tools (`/universities`, `/programmes`, `/calculator`, `/accommodation`, `/analytics`, `/resources`, `/about`).
 - **Layout Strategy:** **Type B — Long-form editorial storytelling** paired with scroll-synchronized GSAP ScrollTrigger chapters. Prospective students face high-stakes decisions across language levels, blocked accounts, uni-assist/university deadlines, and months-long embassy queues; long-form progressive storytelling builds trust and clarifies each stage without fabricated guarantees, ratings, prices, or statistics.
 - **Brand Personality:** Architectural, disciplined, calm, human, and grounded in verifiable facts. Zero hype, zero exaggerated marketing claims.
 
@@ -24,7 +24,7 @@ This document records the brand strategy, verified creative web research, visual
    - *Reject:* Full-viewport takeover and rounded pill trigger (overridden to a sharp-geometric 6px container and 45–55% desktop viewport height so the page remains visible).
 2. **Codrops — Expanding Bar Navigation Concept** (`https://tympanus.net/codrops/2017/03/23/expanding-bar-navigation-concept/`)
    - *Observed mechanics:* Keeping top bar controls anchored in place while a horizontal rule/divider reveals expanded editorial columns underneath.
-   - *Adopt:* Persistent top bar inside the expanded navigation (`Study in Germany by Idress`, `Visa tracker`, and animated `Menu` ↔ `Close` lines) with a `scaleX` structural divider revealing the two-column link + preview workspace below.
+   - *Adopt:* Persistent top bar inside the expanded navigation (`Study in Germany by Idrees`, `Visa tracker`, and animated `Menu` ↔ `Close` lines) with a `scaleX` structural divider revealing the two-column link + preview workspace below.
    - *Reject:* Full-width institutional bar stretching across 100% of the viewport.
 3. **Codrops — Perspective Page View Navigation** (`https://tympanus.net/codrops/2013/12/18/perspective-page-view-navigation/`)
    - *Observed mechanics:* Showing spatial awareness between the menu and underlying page so opening navigation feels connected to the reading surface rather than a modal cutoff.

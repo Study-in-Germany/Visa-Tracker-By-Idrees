@@ -17,11 +17,11 @@ const chakraPetch = Chakra_Petch({
 });
 
 export const metadata: Metadata = {
-  title: "Study in Germany by Idress",
+  title: "Study in Germany by Idrees",
   description:
     "From your first German word to your first day in Germany. Live German language cohorts, university guidance, and community student visa queue tracking.",
   openGraph: {
-    title: "Study in Germany by Idress",
+    title: "Study in Germany by Idrees",
     description:
       "Learn German, shortlist public German universities, and inspect real community student visa timelines.",
     type: "website",
