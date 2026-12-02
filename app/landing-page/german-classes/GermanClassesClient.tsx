@@ -54,10 +54,15 @@ function GermanClassesContent({ teachers }: { teachers: Teacher[] }) {
                 {GERMAN_CLASSES_PAGE_COPY.intro}
               </p>
               <div data-page-clip className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-4">
-                <MagneticButton href="#enroll" variant="pill-dark">
-                  <span>Enroll now</span>
-                  <ArrowRightIcon size={15} />
-                </MagneticButton>
+                <div className="flex flex-wrap items-center gap-3">
+                  <MagneticButton href="#enroll" variant="pill-dark">
+                    <span>Enroll now</span>
+                    <ArrowRightIcon size={15} />
+                  </MagneticButton>
+                  <MagneticButton href="#stories" variant="outline" scrollOffset={-96}>
+                    <span>Meet your teachers</span>
+                  </MagneticButton>
+                </div>
                 <a
                   href={GERMAN_CLASSES_PAGE_COPY.whatsappDirectUrl}
                   target="_blank"

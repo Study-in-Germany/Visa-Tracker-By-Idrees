@@ -10,6 +10,8 @@ interface MagneticButtonProps {
   external?: boolean;
   onClick?: () => void;
   className?: string;
+  /** Extra Lenis offset (px) for in-page anchors, e.g. negative to clear the fixed navbar. */
+  scrollOffset?: number;
   variant?: "pill-dark" | "pill-light" | "pill-accent" | "outline" | "inline-link";
 }
 
@@ -19,6 +21,7 @@ export default function MagneticButton({
   external,
   onClick,
   className = "",
+  scrollOffset = 0,
   variant = "pill-dark",
 }: MagneticButtonProps) {
   const { scrollTo } = useSmoothScroll();
@@ -45,7 +48,7 @@ export default function MagneticButton({
           href={href}
           onClick={(e) => {
             e.preventDefault();
-            scrollTo(href);
+            scrollTo(href, { offset: scrollOffset });
             onClick?.();
           }}
           className={combinedClass}
