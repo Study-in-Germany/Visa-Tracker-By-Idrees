@@ -30,7 +30,6 @@ export {
 export async function createAdminSession(input: {
   adminUserId: string;
   authMethod: string;
-  mfaVerifiedAt: Date;
   amr?: string[];
   ip?: string | null;
   userAgent?: string | null;
@@ -39,14 +38,13 @@ export async function createAdminSession(input: {
     subjectType: "ADMIN",
     adminUserId: input.adminUserId,
     authMethod: input.authMethod,
-    mfaVerifiedAt: input.mfaVerifiedAt,
     amr: input.amr,
     ip: input.ip,
     userAgent: input.userAgent,
   });
 }
 
-export async function getSession(opts?: { touch?: boolean; requireFreshMfaMs?: number }) {
+export async function getSession(opts?: { touch?: boolean }) {
   return getAdminSession(opts);
 }
 
@@ -54,8 +52,8 @@ export async function verifySessionToken(token: string) {
   return validateServerSession(token, "ADMIN", { touch: false });
 }
 
-export function sessionCookieOptions() {
-  return buildSessionCookieOptions("admin");
+export function sessionCookieOptions(opts?: { persistent?: boolean }) {
+  return buildSessionCookieOptions("admin", opts);
 }
 
 // ---------- Applicant session ----------

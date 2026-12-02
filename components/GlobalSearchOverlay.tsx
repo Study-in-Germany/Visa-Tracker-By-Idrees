@@ -1,5 +1,6 @@
 "use client";
 
+import { isAdminAuthPath } from "@/lib/auth/admin-paths";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
@@ -23,7 +24,7 @@ export default function GlobalSearchOverlay({
 }) {
   const router = useRouter();
   const pathname = usePathname();
-  const inAdmin = pathname.startsWith("/admin") && pathname !== "/admin/login";
+  const inAdmin = pathname.startsWith("/admin") && !isAdminAuthPath(pathname);
   const listPath = inAdmin ? "/admin/applicants" : "/tracker";
 
   const [mounted, setMounted] = useState(false);
@@ -120,7 +121,7 @@ export default function GlobalSearchOverlay({
       role="dialog"
       aria-modal="true"
       aria-label="Global search"
-      className="fixed inset-0 z-[80] flex flex-col bg-paper pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]"
+      className="fixed inset-0 z-modal flex flex-col bg-paper pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]"
     >
       {/* Top native search bar */}
       <div className="flex h-14 shrink-0 items-center gap-2 border-b border-line bg-[rgb(var(--chrome))] px-3">

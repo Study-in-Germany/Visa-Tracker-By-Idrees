@@ -10,17 +10,6 @@ import {
   validateServerSession,
 } from "../lib/auth/session-store";
 import { consumeAuthGrant, createAuthGrant } from "../lib/auth/grants";
-import {
-  buildOtpAuthUri,
-  computeTotpCode,
-  decryptTotpSecret,
-  encryptTotpSecret,
-  generateAdminRecoveryCodes,
-  generateTotpSecret,
-  hashRecoveryCode,
-  verifyRecoveryCodeHash,
-  verifyTotpCode,
-} from "../lib/auth/totp";
 import { classifyRoute } from "../lib/auth/route-policy";
 import { sanitizeRedirectPath } from "../lib/security/redirects";
 import { verifyCsrfOrigin } from "../lib/security/csrf";
@@ -94,29 +83,7 @@ test("verifyCsrfOrigin allows same-origin and blocks cross-origin or null-origin
   );
 });
 
-test("TOTP encryption, verification, and recovery codes work reliably", async () => {
-  const secret = generateTotpSecret();
-  const enc = encryptTotpSecret(secret);
-  assert.notEqual(enc, secret);
-  assert.equal(decryptTotpSecret(enc), secret);
-
-  const uri = buildOtpAuthUri("admin@example.com", secret);
-  assert.ok(uri.startsWith("otpauth://totp/"));
-
-  const now = Date.now();
-  const validCode = computeTotpCode(secret, now);
-  assert.equal(verifyTotpCode(secret, validCode, now), true);
-  assert.equal(verifyTotpCode(secret, "000000", now), false);
-
-  const codes = generateAdminRecoveryCodes(5);
-  assert.equal(codes.length, 5);
-  const hash = await hashRecoveryCode(codes[0]);
-  assert.equal(await verifyRecoveryCodeHash(codes[0], hash), true);
-  assert.equal(await verifyRecoveryCodeHash(codes[0].toLowerCase(), hash), true);
-  assert.equal(await verifyRecoveryCodeHash("XXXX-YYYY-ZZZZ", hash), false);
-});
-
-test("Server-backed sessions, atomic OTP, single-use grants, and admin MFA DB lifecycle", async () => {
+test("Server-backed sessions, atomic OTP, single-use grants and admin sessions", async () => {
   const suffix = randomBytes(4).toString("hex");
   const applicantPublicId = `TEST-${suffix.toUpperCase()}`;
   const applicantEmail = `sec-test-${suffix}@example.com`;
@@ -139,8 +106,7 @@ test("Server-backed sessions, atomic OTP, single-use grants, and admin MFA DB li
     data: {
       email: adminEmail,
       passwordHash,
-      totpSecretEnc: encryptTotpSecret(generateTotpSecret()),
-      totpEnabledAt: new Date(),
+      emailVerifiedAt: new Date(),
     },
   });
 
@@ -178,20 +144,11 @@ test("Server-backed sessions, atomic OTP, single-use grants, and admin MFA DB li
     });
     assert.equal(await validateServerSession(s2.rawToken, "APPLICANT", { touch: false }), null);
 
-    // 3. Admin session requires mfaVerifiedAt + totpEnabledAt
-    const adminSessNoMfa = await createServerSession({
-      subjectType: "ADMIN",
-      adminUserId: admin.id,
-      authMethod: "password",
-      mfaVerifiedAt: null,
-    });
-    assert.equal(await validateServerSession(adminSessNoMfa.rawToken, "ADMIN", { touch: false }), null);
-
+    // 3. Admin sessions are valid for active, verified administrators
     const adminSessMfa = await createServerSession({
       subjectType: "ADMIN",
       adminUserId: admin.id,
-      authMethod: "password+totp",
-      mfaVerifiedAt: new Date(),
+      authMethod: "password",
     });
     const validAdmin = await validateServerSession(adminSessMfa.rawToken, "ADMIN", { touch: false });
     assert.ok(validAdmin);

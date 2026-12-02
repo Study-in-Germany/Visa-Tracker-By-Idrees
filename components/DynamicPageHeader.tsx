@@ -148,7 +148,7 @@ export default function DynamicPageHeader({
     if (typeof window !== "undefined" && window.history.length > 1) {
       router.back();
     } else {
-      router.push(parentHref || "/");
+      router.push(parentHref || "/overview");
     }
   }
 

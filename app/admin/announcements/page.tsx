@@ -113,9 +113,9 @@ function Composer({ open, editing, onClose, onSaved }: { open: boolean; editing:
             <textarea id="an-body" className="input min-h-[190px] leading-relaxed" maxLength={BODY_MAX} value={form.body} onChange={(e) => setForm({ ...form, body: e.target.value })} placeholder="Write the update. Line breaks are kept." />
             <div className="mt-1 text-right"><Counter n={form.body.length} max={BODY_MAX} /></div>
           </Field>
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid items-end gap-3 sm:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
             <Field label="Audience" htmlFor="an-scope">
-              <Select id="an-scope" label="Audience" value={form.consulate} onChange={(v) => setForm({ ...form, consulate: v })} options={SCOPE_OPTIONS} />
+              <Select id="an-scope" label="Audience" value={form.consulate} onChange={(v) => setForm({ ...form, consulate: v })} options={SCOPE_OPTIONS} buttonClassName="!min-h-[44px]" />
             </Field>
             <Field label="Position" htmlFor="an-pin">
               <Toggle id="an-pin" checked={form.pinned} onChange={(v) => setForm({ ...form, pinned: v })} label="Pin to top" />

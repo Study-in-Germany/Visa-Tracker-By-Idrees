@@ -12,8 +12,12 @@ export const TrackerDesktopFilterTrigger = forwardRef<
     activeCount: number;
     open: boolean;
     onClick: () => void;
+    controlsId?: string;
   }
->(function TrackerDesktopFilterTrigger({ activeCount, open, onClick }, ref) {
+>(function TrackerDesktopFilterTrigger(
+  { activeCount, open, onClick, controlsId = "tracker-filter-drawer" },
+  ref
+) {
   const active = activeCount > 0;
   return (
     <button
@@ -22,7 +26,7 @@ export const TrackerDesktopFilterTrigger = forwardRef<
       onClick={onClick}
       aria-expanded={open}
       aria-haspopup="dialog"
-      aria-controls="tracker-filter-drawer"
+      aria-controls={controlsId}
       aria-label={active ? `Filters, ${activeCount} active` : "Filters"}
       className={`inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border px-3 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-500 ${
         active

@@ -88,3 +88,6 @@ data/
 Valley/
 test-results/
 playwright-report/
+
+# Unsanitised student screenshots (contain phone numbers / meeting links) - never commit
+app/reviews-screnshots/

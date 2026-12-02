@@ -39,6 +39,7 @@ export default function LoginPage() {
   const [accounts, setAccounts] = useState<AccountOption[]>([]);
   const [selectedAccountId, setSelectedAccountId] = useState("");
   const [otpInfo, setOtpInfo] = useState("");
+  const [noMatch, setNoMatch] = useState(false);
 
   // Access code state (backward compatible)
   const [publicId, setPublicId] = useState("");
@@ -46,6 +47,12 @@ export default function LoginPage() {
 
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+
+  // Arriving from "email already registered" on the submit form: pre-fill the email, nothing is sent automatically.
+  useEffect(() => {
+    const prefill = new URLSearchParams(window.location.search).get("email")?.trim();
+    if (prefill && prefill.length <= 120) setIdentifier(prefill);
+  }, []);
 
   useEffect(() => {
     if (resendCooldown <= 0) return;
@@ -81,20 +88,39 @@ export default function LoginPage() {
     if (e) e.preventDefault();
     if (!identifier.trim()) return;
     setError("");
+    setNoMatch(false);
     setOtpInfo("");
     setLoading(true);
     try {
-      const res = await apiFetch<{ ok: boolean; message: string }>(
+      const id = identifier.trim();
+      if (id.includes("@") && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(id)) {
+        setError("Enter a valid email address, e.g. you@example.com.");
+        return;
+      }
+      const res = await apiFetch<{ ok: boolean; sent?: boolean; message: string }>(
         "/api/applicant/otp/request",
-        jsonInit("POST", { identifier: identifier.trim(), purpose: "LOGIN" })
+        jsonInit("POST", { identifier: id, purpose: "LOGIN" })
       );
+      // Advance only when the server confirms the mail provider accepted the message.
+      if (!res.sent) {
+        setError("We couldn't send your verification code. Please try again.");
+        return;
+      }
       setOtpStep("verify");
       setDigits(["", "", "", "", "", ""]);
       setResendCooldown(60);
       setOtpInfo(res.message);
     } catch (err: any) {
-      if (err?.retryAfterSeconds) setResendCooldown(err.retryAfterSeconds);
-      setError(err?.message || "Could not send verification code.");
+      if (err?.status === 404) {
+        setNoMatch(true);
+        setOtpStep("identifier");
+        setError("No matching applicant found. Please enter the correct email address or applicant ID.");
+      } else if (err?.status === 429) {
+        setResendCooldown(60);
+        setError(err?.message || "Too many requests. Please wait a few minutes and try again.");
+      } else {
+        setError(err?.message || "We couldn't send your verification code. Please try again.");
+      }
     } finally {
       setLoading(false);
     }
@@ -279,11 +305,22 @@ export default function LoginPage() {
                   className="input !min-h-[44px]"
                   placeholder="you@example.com or PK-ISB-10482"
                   value={identifier}
-                  onChange={(e) => setIdentifier(e.target.value)}
+                  onChange={(e) => {
+                    setIdentifier(e.target.value);
+                    if (noMatch) setNoMatch(false);
+                  }}
                   required
                 />
               </Field>
               {error && <Notice tone="error">{error}</Notice>}
+              {noMatch && (
+                <p className="text-sm text-ink-600">
+                  No entry yet?{" "}
+                  <Link href="/submit" className="font-semibold text-ink-900 hover:underline">
+                    Submit your journey
+                  </Link>
+                </p>
+              )}
               <Button
                 type="submit"
                 variant="primary"

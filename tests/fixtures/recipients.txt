@@ -1,0 +1,4 @@
+Hello, this paragraph mentions notanaddress@ and should be ignored entirely.
+ahmed@example.com
+Sara Ali <sara@example.com>
+- zain@example.com, hira@example.com; omar@example.com

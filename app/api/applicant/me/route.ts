@@ -18,7 +18,7 @@ export async function GET() {
   });
   if (!applicant) return privateJson({ error: "Not found" }, { status: 404 });
 
-  const { accessCodeHash, unsubscribeToken, sessionVersion: _sv, disabledAt: _da, ...safe } = applicant;
+  const { accessCodeHash, unsubscribeToken, sessionVersion: _sv, emailKey: _ek, submissionKey: _sk, disabledAt: _da, ...safe } = applicant;
   return privateJson({ applicant: safe });
 }
 
@@ -70,11 +70,11 @@ export async function PATCH(req: NextRequest) {
   });
 
   invalidateForecastCache();
-  revalidatePath("/");
+  revalidatePath("/overview");
   revalidatePath("/tracker");
   revalidatePath("/analytics");
   revalidatePath(`/tracker/${updated.publicId}`);
 
-  const { accessCodeHash, unsubscribeToken, sessionVersion: _sv, disabledAt: _da, ...safe } = updated;
+  const { accessCodeHash, unsubscribeToken, sessionVersion: _sv, emailKey: _ek, submissionKey: _sk, disabledAt: _da, ...safe } = updated;
   return privateJson({ applicant: safe });
 }

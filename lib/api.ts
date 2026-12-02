@@ -2,10 +2,13 @@ export class ApiError extends Error {
   status: number;
   /** Per-field validation messages from the server, when it sent any. */
   fields?: Record<string, string[]>;
-  constructor(message: string, status: number, fields?: Record<string, string[]>) {
+  /** Machine-readable error code from the server (e.g. "EMAIL_ALREADY_REGISTERED"), when it sent one. */
+  code?: string;
+  constructor(message: string, status: number, fields?: Record<string, string[]>, code?: string) {
     super(message);
     this.status = status;
     this.fields = fields;
+    this.code = code;
   }
 }
 
@@ -27,7 +30,7 @@ export async function apiFetch<T = any>(url: string, init?: RequestInit): Promis
       : "";
     const message =
       typeof raw === "string" ? raw : fieldText || (res.status >= 500 ? "The server hit a problem. Please try again." : "Request failed.");
-    throw new ApiError(message, res.status, fields);
+    throw new ApiError(message, res.status, fields, typeof body?.code === "string" ? body.code : undefined);
   }
   return body as T;
 }

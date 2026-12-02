@@ -1,174 +1,172 @@
+import {
+  C,
+  SANS,
+  callout,
+  editorial,
+  escapeHtml,
+  factRows,
+  footer,
+  getSiteUrl,
+  greeting,
+  hero,
+  journeyReference,
+  paragraph,
+  primaryButton,
+  quietTop,
+  resourceThumb,
+  secondaryLink,
+  sectionTitle,
+  securityFooter,
+  shell,
+  signature,
+  verificationCode,
+} from "./design";
+
+export { escapeHtml };
+
 export type EmailPayload = {
   subject: string;
   html: string;
   text: string;
 };
 
-export function escapeHtml(input: string): string {
-  return input
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
-}
+const firstName = (name: string) => name.trim().split(/\s+/)[0] || "there";
+const loginUrl = (base: string, next = "/dashboard") => `${base}/login?next=${encodeURIComponent(next)}`;
 
-function getSiteUrl(): string {
-  return (process.env.SITE_URL || "http://localhost:3000").replace(/\/+$/, "");
-}
+/* ───────────────────────── Security mail: light, fast, focused ───────────────────────── */
 
-function renderLayout(opts: {
+function otpEmail(opts: {
+  subject: string;
   preheader: string;
-  title: string;
-  bodyHtml: string;
-  cta?: { label: string; href: string };
+  headline: string;
+  lead: string;
+  code: string;
+  expiresMinutes: number;
+  closing: string;
+  text: string;
   footerNote: string;
-  unsubscribeUrl?: string;
-}): string {
-  const ctaHtml = opts.cta
-    ? `<table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin:24px 0 8px 0;">
-        <tr>
-          <td style="border-radius:8px;background-color:#0f172a;">
-            <a href="${escapeHtml(opts.cta.href)}" target="_blank" rel="noopener" style="display:inline-block;padding:12px 20px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;font-size:14px;font-weight:600;color:#ffffff;text-decoration:none;border-radius:8px;">
-              ${escapeHtml(opts.cta.label)}
-            </a>
-          </td>
-        </tr>
-      </table>`
-    : "";
-
-  const unsubHtml = opts.unsubscribeUrl
-    ? ` &middot; <a href="${escapeHtml(opts.unsubscribeUrl)}" style="color:#475569;text-decoration:underline;">Unsubscribe from announcements</a>`
-    : "";
-
-  return `<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>${escapeHtml(opts.title)}</title>
-</head>
-<body style="margin:0;padding:0;background-color:#f8fafc;color:#0f172a;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased;">
-  <div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent;">${escapeHtml(opts.preheader)}</div>
-  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#f8fafc;padding:24px 12px;">
-    <tr>
-      <td align="center">
-        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:560px;background-color:#ffffff;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden;">
-          <tr>
-            <td style="padding:20px 28px;border-bottom:1px solid #e2e8f0;background-color:#ffffff;">
-              <span style="font-size:15px;font-weight:700;letter-spacing:-0.01em;color:#0f172a;">Visa Tracker</span>
-              <span style="font-size:12px;font-weight:500;color:#64748b;margin-left:6px;">by Idrees</span>
-            </td>
-          </tr>
-          <tr>
-            <td style="padding:28px;">
-              <h1 style="margin:0 0 14px 0;font-size:20px;line-height:1.3;font-weight:700;color:#0f172a;">${escapeHtml(opts.title)}</h1>
-              <div style="font-size:14px;line-height:1.6;color:#334155;">
-                ${opts.bodyHtml}
-              </div>
-              ${ctaHtml}
-            </td>
-          </tr>
-          <tr>
-            <td style="padding:18px 28px;border-top:1px solid #e2e8f0;background-color:#f8fafc;font-size:12px;line-height:1.5;color:#64748b;">
-              ${escapeHtml(opts.footerNote)}${unsubHtml}
-            </td>
-          </tr>
-        </table>
-      </td>
-    </tr>
-  </table>
-</body>
-</html>`;
-}
-
-function otpCodeBox(code: string): string {
-  return `<div style="margin:20px 0;padding:16px 20px;border:1px solid #cbd5e1;border-radius:10px;background-color:#f8fafc;text-align:center;">
-    <span style="font-family:'SFMono-Regular',Consolas,'Liberation Mono',Menlo,monospace;font-size:28px;font-weight:700;letter-spacing:0.25em;color:#0f172a;">${escapeHtml(code)}</span>
-  </div>`;
+}): EmailPayload {
+  const body = `
+    <h1 style="margin:24px 0 8px;font-family:Georgia,'Times New Roman',serif;font-weight:400;font-size:32px;line-height:1.12;letter-spacing:-.4px;color:${C.ink};" class="ink">${escapeHtml(opts.headline)}</h1>
+    ${paragraph(escapeHtml(opts.lead), { mute: true })}
+    ${verificationCode(opts.code)}
+    ${paragraph(`It works once and expires in <strong>${opts.expiresMinutes} minutes</strong>. ${escapeHtml(opts.closing)}`, { size: 14, mute: true })}
+  `;
+  return {
+    subject: opts.subject,
+    text: opts.text,
+    html: shell({
+      title: opts.headline,
+      preheader: opts.preheader,
+      top: quietTop(),
+      body,
+      footer: securityFooter(opts.footerNote),
+      background: C.paper,
+      width: 480,
+    }),
+  };
 }
 
 export function loginOtpEmail(opts: { code: string; expiresMinutes: number }): EmailPayload {
-  const subject = `${opts.code} is your Visa Tracker sign-in code`;
-  const text = `Use this 6-digit verification code to sign in to Visa Tracker:\n\n${opts.code}\n\nThis code expires in ${opts.expiresMinutes} minutes. If you did not request it, you can ignore this email.`;
-  const html = renderLayout({
-    preheader: `Your Visa Tracker sign-in code is ${opts.code}`,
-    title: "Sign in verification code",
-    bodyHtml: `
-      <p style="margin:0 0 12px 0;">Enter the 6-digit code below to sign in to your Visa Tracker applicant account:</p>
-      ${otpCodeBox(opts.code)}
-      <p style="margin:0;color:#475569;font-size:13px;">This code expires in <strong>${opts.expiresMinutes} minutes</strong> and can only be used once. Never share this code with anyone.</p>
-    `,
-    footerNote: "If you did not request a sign-in code, no action is needed.",
+  return otpEmail({
+    subject: `${opts.code} is your Visa Tracker sign-in code`,
+    preheader: `Your sign-in code is ${opts.code}`,
+    headline: "Let’s get you signed in.",
+    lead: "Here’s your verification code.",
+    code: opts.code,
+    expiresMinutes: opts.expiresMinutes,
+    closing: "Please don’t share it, not even with us.",
+    text: `Let's get you signed in.\n\nYour verification code: ${opts.code}\n\nIt works once and expires in ${opts.expiresMinutes} minutes. Please don't share it with anyone.\n\nDidn't ask for this? You can ignore this email.`,
+    footerNote: "Didn’t ask for this? Ignore it and nothing changes.",
   });
-  return { subject, html, text };
 }
 
 export function recoveryOtpEmail(opts: { code: string; expiresMinutes: number }): EmailPayload {
-  const subject = `${opts.code} — Reset your Visa Tracker access code`;
-  const text = `Use this 6-digit verification code to reset your Visa Tracker access code:\n\n${opts.code}\n\nThis code expires in ${opts.expiresMinutes} minutes. If you did not request a reset, ignore this email.`;
-  const html = renderLayout({
-    preheader: `Access code reset verification: ${opts.code}`,
-    title: "Reset your access code",
-    bodyHtml: `
-      <p style="margin:0 0 12px 0;">We received a request to reset the access code for your Visa Tracker entry. Enter this verification code to continue:</p>
-      ${otpCodeBox(opts.code)}
-      <p style="margin:0;color:#475569;font-size:13px;">This code expires in <strong>${opts.expiresMinutes} minutes</strong>. If you did not request a reset, your existing access code remains unchanged.</p>
-    `,
-    footerNote: "Account security notification from Visa Tracker.",
+  return otpEmail({
+    subject: `${opts.code} — reset your Visa Tracker access code`,
+    preheader: `Your reset code is ${opts.code}`,
+    headline: "A fresh start.",
+    lead: "Enter this code to choose a new access code for your entry.",
+    code: opts.code,
+    expiresMinutes: opts.expiresMinutes,
+    closing: "If you didn’t request a reset, your current access code stays exactly as it is.",
+    text: `A fresh start.\n\nYour reset code: ${opts.code}\n\nIt works once and expires in ${opts.expiresMinutes} minutes. If you didn't request a reset, your access code stays as it is.`,
+    footerNote: "Security message from Visa Tracker. We never ask for your access code by email.",
   });
-  return { subject, html, text };
 }
 
 export function emailVerificationOtpEmail(opts: { code: string; expiresMinutes: number }): EmailPayload {
-  const subject = `${opts.code} — Verify your email address`;
-  const text = `Confirm your email address for Visa Tracker using this 6-digit code:\n\n${opts.code}\n\nThis code expires in ${opts.expiresMinutes} minutes.`;
-  const html = renderLayout({
-    preheader: `Email verification code: ${opts.code}`,
-    title: "Verify your email address",
-    bodyHtml: `
-      <p style="margin:0 0 12px 0;">Enter this 6-digit code in your account settings to verify this email address for sign-in and updates:</p>
-      ${otpCodeBox(opts.code)}
-      <p style="margin:0;color:#475569;font-size:13px;">This code expires in <strong>${opts.expiresMinutes} minutes</strong>.</p>
-    `,
-    footerNote: "You requested to link this email address to your Visa Tracker entry.",
+  return otpEmail({
+    subject: `${opts.code} — confirm your email address`,
+    preheader: `Your confirmation code is ${opts.code}`,
+    headline: "Confirm it’s you.",
+    lead: "Enter this code in your settings to link this email to your entry.",
+    code: opts.code,
+    expiresMinutes: opts.expiresMinutes,
+    closing: "If this wasn’t you, just ignore this message.",
+    text: `Confirm it's you.\n\nYour confirmation code: ${opts.code}\n\nIt works once and expires in ${opts.expiresMinutes} minutes.`,
+    footerNote: "You asked to link this address to a Visa Tracker entry.",
   });
-  return { subject, html, text };
+}
+
+function securityNotice(opts: {
+  subject: string;
+  preheader: string;
+  headline: string;
+  paragraphs: string[];
+  cta: { label: string; href: string };
+  text: string;
+}): EmailPayload {
+  const body = `
+    <h1 style="margin:24px 0 12px;font-family:Georgia,'Times New Roman',serif;font-weight:400;font-size:30px;line-height:1.15;letter-spacing:-.3px;color:${C.ink};" class="ink">${escapeHtml(opts.headline)}</h1>
+    ${opts.paragraphs.map((x) => paragraph(x)).join("")}
+    ${primaryButton(opts.cta.label, opts.cta.href)}
+  `;
+  return {
+    subject: opts.subject,
+    text: opts.text,
+    html: shell({
+      title: opts.headline,
+      preheader: opts.preheader,
+      top: quietTop(),
+      body,
+      footer: securityFooter("Security message from Visa Tracker."),
+      width: 480,
+    }),
+  };
 }
 
 export function accessCodeResetConfirmationEmail(opts: { publicId: string; siteUrl?: string }): EmailPayload {
   const base = opts.siteUrl || getSiteUrl();
-  const subject = `Your access code was updated (${opts.publicId})`;
-  const text = `Your Visa Tracker access code for ${opts.publicId} was just changed.\n\nSign in at ${base}/login\n\nIf you did not make this change, contact the site administrator immediately.`;
-  const html = renderLayout({
-    preheader: `Access code updated for ${opts.publicId}`,
-    title: "Access code updated",
-    bodyHtml: `
-      <p style="margin:0 0 12px 0;">The access code for your Visa Tracker entry <strong>${escapeHtml(opts.publicId)}</strong> has been updated successfully.</p>
-      <p style="margin:0;color:#475569;font-size:13px;">If you did not authorize this change, please contact a community administrator right away.</p>
-    `,
-    cta: { label: "Open Visa Tracker", href: `${base}/login` },
-    footerNote: "Account security notification from Visa Tracker.",
+  return securityNotice({
+    subject: `Your access code was changed (${opts.publicId})`,
+    preheader: `The access code for ${opts.publicId} was just changed`,
+    headline: "Your access code was changed.",
+    paragraphs: [
+      `The access code for <strong>${escapeHtml(opts.publicId)}</strong> was just updated. You can sign in with the new one right away.`,
+      "If that wasn’t you, contact an administrator now and we’ll lock things down.",
+    ],
+    cta: { label: "Sign in", href: loginUrl(base) },
+    text: `Your access code for ${opts.publicId} was just changed.\n\nSign in: ${loginUrl(base)}\n\nIf that wasn't you, contact an administrator right away.`,
   });
-  return { subject, html, text };
 }
 
 export function emailChangedSecurityAlertEmail(opts: { publicId: string; siteUrl?: string }): EmailPayload {
   const base = opts.siteUrl || getSiteUrl();
-  const subject = `Security notice: email updated for ${opts.publicId}`;
-  const text = `The registered email address for Visa Tracker entry ${opts.publicId} was just changed.\n\nIf you did not authorize this change, sign in with your access code at ${base}/login or contact the site administrator immediately.`;
-  const html = renderLayout({
-    preheader: `Email address changed for ${opts.publicId}`,
-    title: "Account email address changed",
-    bodyHtml: `
-      <p style="margin:0 0 12px 0;">The registered email address on your Visa Tracker entry <strong>${escapeHtml(opts.publicId)}</strong> was updated and verified.</p>
-      <p style="margin:0;color:#475569;font-size:13px;">If you did not authorize this change, please review your account immediately or contact a community administrator.</p>
-    `,
-    cta: { label: "Review account", href: `${base}/login` },
-    footerNote: "Account security notification from Visa Tracker.",
+  return securityNotice({
+    subject: `Email address changed on ${opts.publicId}`,
+    preheader: `The email on ${opts.publicId} was just changed`,
+    headline: "Your email address was changed.",
+    paragraphs: [
+      `The email on entry <strong>${escapeHtml(opts.publicId)}</strong> was just updated and verified.`,
+      "If you didn’t make this change, sign in with your access code and review your account, or contact an administrator.",
+    ],
+    cta: { label: "Review my account", href: loginUrl(base, "/dashboard") },
+    text: `The email on entry ${opts.publicId} was just changed.\n\nIf that wasn't you, sign in with your access code at ${loginUrl(base)} or contact an administrator.`,
   });
-  return { subject, html, text };
 }
+
+/* ───────────────────────── Journey mail: warmer, more expressive ───────────────────────── */
 
 export function submissionConfirmationEmail(opts: {
   name: string;
@@ -177,30 +175,35 @@ export function submissionConfirmationEmail(opts: {
   siteUrl?: string;
 }): EmailPayload {
   const base = opts.siteUrl || getSiteUrl();
-  const subject = `Entry received: ${opts.publicId}`;
-  const text = `Hi ${opts.name},\n\nYour Visa Tracker entry (${opts.publicId}, ${opts.consulate} embassy) has been submitted and is pending review.\n\nKeep the access code shown on screen when you submitted, or sign in with your verified email code at ${base}/login.\n\nOnce approved by an admin, your entry will appear on the public tracker.`;
-  const html = renderLayout({
-    preheader: `Your entry ${opts.publicId} has been received`,
-    title: "Your entry has been received",
-    bodyHtml: `
-      <p style="margin:0 0 12px 0;">Hi ${escapeHtml(opts.name)},</p>
-      <p style="margin:0 0 14px 0;">Your visa timeline has been submitted and queued for admin review.</p>
-      <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="border:1px solid #e2e8f0;border-radius:8px;background-color:#f8fafc;margin-bottom:14px;">
-        <tr>
-          <td style="padding:12px 16px;font-size:13px;color:#475569;">Tracking ID</td>
-          <td style="padding:12px 16px;font-size:13px;font-weight:700;color:#0f172a;text-align:right;font-family:monospace;">${escapeHtml(opts.publicId)}</td>
-        </tr>
-        <tr>
-          <td style="padding:12px 16px;border-top:1px solid #e2e8f0;font-size:13px;color:#475569;">Embassy</td>
-          <td style="padding:12px 16px;border-top:1px solid #e2e8f0;font-size:13px;font-weight:600;color:#0f172a;text-align:right;">${escapeHtml(opts.consulate)}</td>
-        </tr>
-      </table>
-      <p style="margin:0;color:#475569;font-size:13px;">For security, your access code is never sent by email. You can sign in anytime using your Tracking ID and access code, or via email OTP.</p>
-    `,
-    cta: { label: "Sign in to your entry", href: `${base}/login` },
-    footerNote: "Community-run German student visa tracker. Not affiliated with any embassy.",
-  });
-  return { subject, html, text };
+  const first = firstName(opts.name);
+  const dash = loginUrl(base);
+  const body = `
+    ${greeting(first)}
+    ${paragraph("Your journey is officially underway. We’ve added your entry to the tracker, so you can follow your progress from today.")}
+    ${journeyReference({ passenger: opts.name, trackingId: opts.publicId, embassy: opts.consulate, status: "Active" })}
+    ${primaryButton("Follow my journey", dash)}
+    ${sectionTitle("Signing in")}
+    ${paragraph("Use your email and a 6-digit code, or your Tracking ID with the access code you saved when you submitted. For your safety, we never send access codes by email.", { mute: true, size: 15 })}
+    ${secondaryLink("See the public tracker", `${base}/tracker`)}
+    ${signature()}
+  `;
+  return {
+    subject: `Welcome aboard, ${first}! \u{1F1E9}\u{1F1EA}`,
+    text: `Welcome aboard, ${first}!\n\nYour journey starts today. We've added your entry to the tracker.\n\nTracking ID: ${opts.publicId}\nEmbassy: ${opts.consulate}\nStatus: Active\n\nFollow my journey: ${dash}\n\nSign in with your email and a 6-digit code, or with your Tracking ID and the access code you saved when you submitted. We never send access codes by email.\n\nHere's to your next chapter.\nTeam Idrees`,
+    html: shell({
+      title: "Your journey starts today.",
+      preheader: `Tracking ID ${opts.publicId} — you're officially on the tracker.`,
+      top: hero({
+        eyebrow: "One step closer to Germany \u{1F1E9}\u{1F1EA}",
+        headline: `Your journey<br />starts today.`,
+        sub: `Welcome aboard, ${escapeHtml(first)}!`,
+        celebrate: true,
+        route: opts.consulate,
+      }),
+      body: `<div style="padding-top:30px;">${body}</div>`,
+      footer: footer({ note: "You’re receiving this because you submitted an entry on Visa Tracker." }),
+    }),
+  };
 }
 
 export function approvalNotificationEmail(opts: {
@@ -210,27 +213,46 @@ export function approvalNotificationEmail(opts: {
   siteUrl?: string;
 }): EmailPayload {
   const base = opts.siteUrl || getSiteUrl();
-  const subject = opts.approved
-    ? `Your Visa Tracker entry is now live (${opts.publicId})`
-    : `Update on your Visa Tracker submission (${opts.publicId})`;
-  const text = opts.approved
-    ? `Hi ${opts.name},\n\nYour Visa Tracker entry (${opts.publicId}) has been approved and is now included in the public tracker.\n\nView your public page: ${base}/tracker/${opts.publicId}`
-    : `Hi ${opts.name},\n\nYour Visa Tracker entry (${opts.publicId}) could not be approved for the public tracker. Sign in to review your entry details at ${base}/login.`;
-
-  const html = renderLayout({
-    preheader: opts.approved ? `Entry ${opts.publicId} approved` : `Review update for ${opts.publicId}`,
-    title: opts.approved ? "Your entry is approved" : "Submission review update",
-    bodyHtml: opts.approved
-      ? `<p style="margin:0 0 12px 0;">Hi ${escapeHtml(opts.name)},</p>
-         <p style="margin:0 0 12px 0;">Your entry <strong>${escapeHtml(opts.publicId)}</strong> has been reviewed and approved. It is now visible on the public tracker and included in community queue statistics.</p>`
-      : `<p style="margin:0 0 12px 0;">Hi ${escapeHtml(opts.name)},</p>
-         <p style="margin:0 0 12px 0;">Your submission <strong>${escapeHtml(opts.publicId)}</strong> was not approved for the public tracker. You can sign in to review or update your timeline details.</p>`,
-    cta: opts.approved
-      ? { label: "View your public timeline", href: `${base}/tracker/${encodeURIComponent(opts.publicId)}` }
-      : { label: "Sign in to dashboard", href: `${base}/login` },
-    footerNote: "Community-run German student visa tracker. Not affiliated with any embassy.",
-  });
-  return { subject, html, text };
+  const first = firstName(opts.name);
+  if (opts.approved) {
+    const url = `${base}/tracker/${encodeURIComponent(opts.publicId)}`;
+    const body = `
+      ${greeting(first)}
+      ${paragraph(`Your journey is now officially part of our student community. Entry <strong>${escapeHtml(opts.publicId)}</strong> is live on the tracker and counts toward the queue everyone is following.`)}
+      ${primaryButton("Open my dashboard", loginUrl(base))}
+      ${secondaryLink("See my public page", url)}
+      ${signature()}
+    `;
+    return {
+      subject: `You’re on the tracker, ${first}`,
+      text: `You're on the tracker!\n\nHi ${first}, your entry ${opts.publicId} is live and part of our student community.\n\nDashboard: ${loginUrl(base)}\nPublic page: ${url}\n\nTeam Idrees`,
+      html: shell({
+        title: "You’re on the tracker!",
+        preheader: `Entry ${opts.publicId} is live.`,
+        top: hero({ eyebrow: "Welcome to the community", headline: "You’re on<br />the tracker!", sub: "Your journey is now officially part of our student community.", celebrate: true }),
+        body: `<div style="padding-top:30px;">${body}</div>`,
+        footer: footer({ note: "You’re receiving this about your Visa Tracker entry." }),
+      }),
+    };
+  }
+  const body = `
+    ${greeting(first)}
+    ${paragraph(`An administrator paused entry <strong>${escapeHtml(opts.publicId)}</strong>, so it’s hidden from the public tracker for now. This is about the tracker listing only; it has nothing to do with your visa application itself.`)}
+    ${paragraph("Sign in to review your details. If something looks wrong, reply to the team and we’ll sort it out.", { mute: true })}
+    ${primaryButton("Review my entry", loginUrl(base))}
+    ${signature({ line: "Thanks for your patience." })}
+  `;
+  return {
+    subject: `A note about your tracker entry (${opts.publicId})`,
+    text: `Hi ${first},\n\nAn administrator paused entry ${opts.publicId}, so it's hidden from the public tracker for now. This is about the tracker listing only, not your visa application.\n\nReview your entry: ${loginUrl(base)}\n\nTeam Idrees`,
+    html: shell({
+      title: "Your entry is paused",
+      preheader: `Entry ${opts.publicId} is hidden from the public tracker for now.`,
+      top: hero({ dark: false, headline: "Your entry<br />is paused." }),
+      body: `<div style="padding-top:8px;">${body}</div>`,
+      footer: footer({ note: "You’re receiving this about your Visa Tracker entry." }),
+    }),
+  };
 }
 
 export function statusUpdateEmail(opts: {
@@ -242,23 +264,65 @@ export function statusUpdateEmail(opts: {
   unsubscribeUrl?: string;
 }): EmailPayload {
   const base = opts.siteUrl || getSiteUrl();
-  const subject = `Status update for ${opts.publicId}: ${opts.visaStatusLabel}`;
-  const text = `Hi ${opts.name},\n\nYour Visa Tracker entry (${opts.publicId}) status was updated to: ${opts.visaStatusLabel}.${opts.note ? `\n\nNote: ${opts.note}` : ""}\n\nView details: ${base}/dashboard`;
-  const html = renderLayout({
-    preheader: `${opts.publicId} status changed to ${opts.visaStatusLabel}`,
-    title: `Application status updated`,
-    bodyHtml: `
-      <p style="margin:0 0 12px 0;">Hi ${escapeHtml(opts.name)},</p>
-      <p style="margin:0 0 12px 0;">Your tracked entry <strong>${escapeHtml(opts.publicId)}</strong> status was updated to:</p>
-      <p style="margin:0 0 14px 0;padding:10px 14px;border:1px solid #cbd5e1;border-radius:8px;background-color:#f8fafc;font-size:15px;font-weight:700;color:#0f172a;">${escapeHtml(opts.visaStatusLabel)}</p>
-      ${opts.note ? `<p style="margin:0 0 12px 0;color:#475569;font-size:13px;"><strong>Admin note:</strong> ${escapeHtml(opts.note)}</p>` : ""}
-    `,
-    cta: { label: "View your journey", href: `${base}/dashboard` },
-    footerNote: "You received this update for your tracked Visa Tracker entry.",
-    unsubscribeUrl: opts.unsubscribeUrl,
-  });
-  return { subject, html, text };
+  const first = firstName(opts.name);
+  const body = `
+    ${greeting(first)}
+    ${paragraph("Something moved on your entry. Here’s what changed.")}
+    ${callout("Now", opts.visaStatusLabel)}
+    ${factRows([
+      { label: "Entry", value: opts.publicId },
+      ...(opts.note ? [{ label: "Note from the team", value: opts.note }] : []),
+    ])}
+    ${primaryButton("See my journey", `${base}/dashboard`)}
+    ${signature({ line: "Keep going." })}
+  `;
+  return {
+    subject: `${opts.visaStatusLabel}: an update on ${opts.publicId}`,
+    text: `A little progress goes a long way.\n\nHi ${first}, your entry ${opts.publicId} now shows: ${opts.visaStatusLabel}.${opts.note ? `\nNote from the team: ${opts.note}` : ""}\n\nSee my journey: ${base}/dashboard\n\nTeam Idrees`,
+    html: shell({
+      title: "A little progress goes a long way.",
+      preheader: `${opts.publicId} now shows: ${opts.visaStatusLabel}`,
+      top: hero({ dark: false, eyebrow: "Journey update", headline: "A little progress<br />goes a long way." }),
+      body: `<div style="padding-top:6px;">${body}</div>`,
+      footer: footer({ note: "You’re receiving this because you follow this entry.", unsubscribeUrl: opts.unsubscribeUrl, unsubscribeLabel: "Stop status emails" }),
+    }),
+  };
 }
+
+export function appointmentUpdateEmail(opts: {
+  name: string;
+  publicId: string;
+  appointmentDate?: string | null;
+  note?: string | null;
+  siteUrl?: string;
+  unsubscribeUrl?: string;
+}): EmailPayload {
+  const base = opts.siteUrl || getSiteUrl();
+  const first = firstName(opts.name);
+  const when = opts.appointmentDate || "Date to be confirmed";
+  const body = `
+    ${greeting(first)}
+    ${paragraph("An appointment is now on your entry. This is a step in the process, not a decision on your visa.")}
+    ${callout("Appointment", when, opts.note ? escapeHtml(opts.note) : undefined)}
+    ${sectionTitle("Before the day")}
+    ${paragraph("Check the original invitation for the exact time and venue, and bring every document it lists. Arrive early and keep your passport with you.", { mute: true, size: 15 })}
+    ${primaryButton("See my journey", `${base}/dashboard`)}
+    ${signature({ line: "Wishing you a calm, well-prepared day." })}
+  `;
+  return {
+    subject: `One step closer: appointment on ${when}`,
+    text: `One step closer.\n\nHi ${first}, an appointment is now on your entry ${opts.publicId}: ${when}.${opts.note ? `\n${opts.note}` : ""}\n\nThis is a step in the process, not a decision on your visa. Check your invitation for the exact time and venue.\n\n${base}/dashboard\n\nTeam Idrees`,
+    html: shell({
+      title: "One step closer.",
+      preheader: `Appointment: ${when}`,
+      top: hero({ eyebrow: "Appointment", headline: "One step<br />closer." }),
+      body: `<div style="padding-top:28px;">${body}</div>`,
+      footer: footer({ note: "You’re receiving this because you follow this entry.", unsubscribeUrl: opts.unsubscribeUrl, unsubscribeLabel: "Stop status emails" }),
+    }),
+  };
+}
+
+/* ───────────────────────── Announcements & resources ───────────────────────── */
 
 export function announcementEmail(opts: {
   title: string;
@@ -269,27 +333,99 @@ export function announcementEmail(opts: {
 }): EmailPayload {
   const base = opts.siteUrl || getSiteUrl();
   const scopeLabel = opts.consulate ? `${opts.consulate} embassy` : "All embassies";
-  const subject = `Community announcement: ${opts.title}`;
-  const text = `[${scopeLabel} — Community Announcement]\n\n${opts.title}\n\n${opts.body}\n\nNote: This is a community update shared on Visa Tracker, not an official embassy notice.\n\nRead on Visa Tracker: ${base}/announcements${opts.unsubscribeUrl ? `\nUnsubscribe: ${opts.unsubscribeUrl}` : ""}`;
-  const formattedBody = escapeHtml(opts.body).replace(/\r?\n/g, "<br />");
+  const formattedBody = escapeHtml(opts.body)
+    .split(/\r?\n\r?\n/)
+    .map((para) => `<p style="margin:0 0 16px;">${para.replace(/\r?\n/g, "<br />")}</p>`)
+    .join("");
+  const body = `
+    ${editorial({ kicker: `Community update · ${scopeLabel}`, title: opts.title, bodyHtml: formattedBody })}
+    ${paragraph("Shared by the community team. This isn’t an official embassy notice.", { mute: true, size: 13 })}
+    ${primaryButton("Read it on Visa Tracker", `${base}/announcements`)}
+    ${signature()}
+  `;
+  return {
+    subject: opts.title,
+    text: `[${scopeLabel}] ${opts.title}\n\n${opts.body}\n\nShared by the community team, not an official embassy notice.\n\nRead on Visa Tracker: ${base}/announcements${opts.unsubscribeUrl ? `\nUnsubscribe: ${opts.unsubscribeUrl}` : ""}`,
+    html: shell({
+      title: opts.title,
+      preheader: `${scopeLabel}: ${opts.title}`,
+      top: quietTop(),
+      body: `<div style="padding-top:22px;">${body}</div>`,
+      footer: footer({ note: "You’re subscribed to Visa Tracker community announcements.", unsubscribeUrl: opts.unsubscribeUrl, unsubscribeLabel: "Unsubscribe from announcements" }),
+      width: 560,
+    }),
+  };
+}
 
-  const html = renderLayout({
-    preheader: `${scopeLabel}: ${opts.title}`,
-    title: opts.title,
-    bodyHtml: `
-      <p style="margin:0 0 12px 0;">
-        <span style="display:inline-block;padding:3px 8px;border-radius:6px;background-color:#f1f5f9;border:1px solid #e2e8f0;font-size:11px;font-weight:600;color:#334155;">
-          Community update &middot; ${escapeHtml(scopeLabel)}
-        </span>
-      </p>
-      <div style="margin:0 0 14px 0;color:#1e293b;font-size:14px;line-height:1.65;">${formattedBody}</div>
-      <p style="margin:0;padding:10px 12px;border-radius:8px;background-color:#f8fafc;border:1px solid #e2e8f0;font-size:12px;color:#475569;">
-        Community-shared update from Visa Tracker admins — not an official embassy communication.
-      </p>
-    `,
-    cta: { label: "View announcements", href: `${base}/announcements` },
-    footerNote: "You are subscribed to Visa Tracker community announcements.",
-    unsubscribeUrl: opts.unsubscribeUrl,
-  });
-  return { subject, html, text };
+export function resourceAnnouncementEmail(opts: {
+  name?: string | null;
+  title: string;
+  summary: string;
+  kind?: string;
+  href: string;
+  unsubscribeUrl?: string;
+}): EmailPayload {
+  const first = opts.name ? firstName(opts.name) : "";
+  const body = `
+    ${first ? greeting(first) : ""}
+    ${paragraph("We put this together with your next step in mind.")}
+    ${resourceThumb({ title: opts.title, kind: opts.kind ?? "Free resource" })}
+    ${paragraph(escapeHtml(opts.summary))}
+    ${primaryButton("Open the resource", opts.href)}
+    ${signature({ line: "Hope it saves you some time." })}
+  `;
+  return {
+    subject: `Something useful for your journey: ${opts.title}`,
+    text: `Something useful for your journey.\n\n${opts.title}\n${opts.summary}\n\nOpen the resource: ${opts.href}\n\nTeam Idrees${opts.unsubscribeUrl ? `\nUnsubscribe: ${opts.unsubscribeUrl}` : ""}`,
+    html: shell({
+      title: "Something useful for your journey.",
+      preheader: opts.title,
+      top: hero({ dark: false, eyebrow: "New resource", headline: "Something useful<br />for your journey." }),
+      body: `<div style="padding-top:6px;">${body}</div>`,
+      footer: footer({ note: "You’re receiving this because you follow Visa Tracker.", unsubscribeUrl: opts.unsubscribeUrl }),
+    }),
+  };
+}
+
+/* ───────────────────────── Administrator mail: compact and security-focused ───────────────────────── */
+
+export function adminLinkEmail(opts: {
+  name?: string | null;
+  kind: "verify-email" | "reset-password";
+  link: string;
+  expiresMinutes: number;
+}): EmailPayload {
+  const verify = opts.kind === "verify-email";
+  const headline = verify ? "Confirm your admin email." : "Choose a new password.";
+  const lead = verify
+    ? "An administrator account was created for this address. Confirm it to activate the account."
+    : "We got a request to reset the password for this administrator account.";
+  const action = verify ? "Verify email" : "Choose a new password";
+  const body = `
+    <h1 class="ink" style="margin:24px 0 12px;font-family:Georgia,serif;font-weight:400;font-size:28px;line-height:1.15;color:${C.ink};">${headline}</h1>
+    ${opts.name ? greeting(opts.name) : ""}
+    ${paragraph(escapeHtml(lead))}
+    ${primaryButton(action, opts.link)}
+    ${paragraph(`The link works once and expires in ${opts.expiresMinutes} minutes. If you weren’t expecting this, ignore it.`, { mute: true, size: 13 })}
+  `;
+  return {
+    subject: verify ? "Verify your Visa Tracker administrator email" : "Reset your Visa Tracker administrator password",
+    text: `${opts.name ? `Hi ${opts.name},\n\n` : ""}${lead}\n\n${action}: ${opts.link}\n\nThe link works once and expires in ${opts.expiresMinutes} minutes. If you weren't expecting this, ignore it.`,
+    html: shell({ title: headline, preheader: lead, top: quietTop(), body, footer: securityFooter("Administrator security message from Visa Tracker."), width: 480 }),
+  };
+}
+
+export function adminNoticeEmail(opts: { name?: string | null; subject: string; body: string }): EmailPayload {
+  const tail = "If you didn’t expect this, contact a super administrator immediately.";
+  const body = `
+    <h1 class="ink" style="margin:24px 0 12px;font-family:Georgia,serif;font-weight:400;font-size:26px;line-height:1.2;color:${C.ink};">${escapeHtml(opts.subject)}</h1>
+    ${opts.name ? greeting(opts.name) : ""}
+    ${paragraph(escapeHtml(opts.body))}
+    <p style="margin:0;font-family:${SANS};font-size:13px;line-height:1.6;color:${C.red};">${escapeHtml(tail)}</p>
+  `;
+  return {
+    subject: opts.subject,
+    text: `${opts.name ? `Hi ${opts.name},\n\n` : ""}${opts.body}\n\n${tail}`,
+    html: shell({ title: opts.subject, preheader: opts.body, top: quietTop(), body, footer: securityFooter("Administrator security message from Visa Tracker."), width: 480 }),
+  };
 }

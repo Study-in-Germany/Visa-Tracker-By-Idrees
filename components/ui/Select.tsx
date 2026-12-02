@@ -115,12 +115,12 @@ export default function Select({
         onClick={() => setOpen((o) => !o)}
         onKeyDown={onKeyDown}
         className={`flex w-full items-center justify-between gap-2 border bg-paper-raised text-left transition-colors hover:border-ink-300 disabled:cursor-not-allowed disabled:opacity-50 ${
-          pill ? "min-h-[32px] rounded-lg px-2.5 text-[13px]" : "min-h-[36px] rounded-lg px-3 text-[13px]"
+          pill ? "min-h-[32px] rounded-lg px-2.5 text-[13px]" : "min-h-[38px] rounded-lg px-3 py-1.5 text-[13px]"
         } ${open ? "border-ink-600 ring-1 ring-ink-600" : "border-line-strong"} ${showClear ? "pr-12" : ""} ${buttonClassName}`}
       >
         <span className="flex min-w-0 items-center gap-1.5">
           {prefix && <span className="shrink-0 text-mute">{prefix}</span>}
-          <span className={`truncate ${selected ? "text-ink-900" : "text-ink-300"} ${prefix && selected ? "font-medium" : ""}`}>{selected ? selected.label : placeholder}</span>
+          <span className={`${pill ? "truncate" : "break-words leading-snug"} ${selected ? "text-ink-900" : "text-ink-300"} ${prefix && selected ? "font-medium" : ""}`}>{selected ? selected.label : placeholder}</span>
         </span>
         <Icon name="chevronDown" size={14} className={`shrink-0 text-mute transition-transform ${open ? "rotate-180" : ""}`} />
       </button>

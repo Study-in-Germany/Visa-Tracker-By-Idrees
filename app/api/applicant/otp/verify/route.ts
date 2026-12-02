@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import { randomBytes } from "node:crypto";
 import { prisma } from "@/lib/db";
+import { emailIdentityWhere } from "@/lib/identity/lookup";
 import { TEAM_PUBLIC_ID } from "@/lib/listings";
 import { rateLimitPersistent } from "@/lib/rate-limit";
 import { otpVerifySchema } from "@/lib/validations";
@@ -23,7 +24,7 @@ export async function POST(req: NextRequest) {
   if (!ipLimit.ok) {
     return privateJson(
       { error: "Too many verification attempts. Please wait a few minutes and try again." },
-      { status: 429 }
+      { status: 429, headers: { "Retry-After": String(ipLimit.retryAfterSeconds ?? 60) } }
     );
   }
 
@@ -46,7 +47,7 @@ export async function POST(req: NextRequest) {
         where: {
           publicId: { not: TEAM_PUBLIC_ID },
           disabledAt: null,
-          email: { equals: normalized, mode: "insensitive" },
+          ...emailIdentityWhere(normalized),
         },
         orderBy: { createdAt: "desc" },
         select: {

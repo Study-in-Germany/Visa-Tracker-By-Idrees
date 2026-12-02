@@ -230,7 +230,7 @@ export default function MyJourneyPage() {
               <Detail label="Name" value={a.isAnonymous ? "Hidden publicly" : "Shown publicly"} />
             </dl>
             <div className="mt-2.5 flex items-center justify-between border-t border-line pt-2 text-xs">
-              <span className="text-mute">Review</span>
+              <span className="text-mute">Entry</span>
               <Chip className={APPROVAL_COLORS[a.approval]}>{APPROVAL_LABELS[a.approval] || a.approval}</Chip>
             </div>
             {a.approval === "APPROVED" && (

@@ -5,6 +5,8 @@ import { prisma } from "@/lib/db";
 import { submitApplicantSchema } from "@/lib/validations";
 import { generateAccessCode } from "@/lib/ids";
 import { createApplicantWithTrackingId } from "@/lib/create-applicant";
+import { EmailAlreadyRegisteredError } from "@/lib/identity/email";
+import { emailIdentityWhere } from "@/lib/identity/lookup";
 import { invalidateForecastCache } from "@/lib/forecasting/forecast-service";
 import { apiError, forbidden, getActor, unauthorized } from "@/lib/permissions";
 import { VISA_STATUS_LABELS } from "@/lib/constants";
@@ -45,7 +47,7 @@ export async function POST(req: NextRequest) {
       history: { create: [{ visaStatus, note: "Added by an administrator" }] },
     });
     invalidateForecastCache();
-    revalidatePath("/");
+    revalidatePath("/overview");
     revalidatePath("/tracker");
     revalidatePath("/analytics");
     revalidatePath("/about");
@@ -53,6 +55,13 @@ export async function POST(req: NextRequest) {
     revalidatePath("/admin/applicants");
     return NextResponse.json({ id: created.id, publicId: created.publicId, accessCode }, { status: 201 });
   } catch (err) {
+    if (err instanceof EmailAlreadyRegisteredError) {
+      const existing = await prisma.applicant.findFirst({ where: emailIdentityWhere(d.email || ""), select: { publicId: true } });
+      return NextResponse.json(
+        { code: "EMAIL_ALREADY_REGISTERED", error: `This email already belongs to ${existing?.publicId ?? "an existing entry"}. Open that entry instead of creating another.` },
+        { status: 409 }
+      );
+    }
     console.error("Admin create applicant failed:", err);
     return apiError("Could not save the applicant.", 500);
   }

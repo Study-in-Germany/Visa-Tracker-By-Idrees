@@ -14,7 +14,7 @@ This document describes the production authentication, authorization, session li
   2. Matching `AuthSession` row exists and `revokedAt IS NULL`.
   3. `now <= absoluteExpiresAt` and `now <= idleExpiresAt`.
   4. `subjectType` strictly matches the expected role (`APPLICANT` vs `ADMIN`), and linked account has `disabledAt IS NULL`.
-  5. For `ADMIN` sessions: `AdminUser.totpEnabledAt IS NOT NULL` and `AuthSession.mfaVerifiedAt IS NOT NULL`.
+  5. For `ADMIN` sessions: the account is active (not disabled) with a verified email.
 - Background polling (`/api/session` via `lib/session-profile.ts`) passes `{ touch: false }` so polling never extends idle session lifetimes.
 
 ### Session Lifetimes & Rotation
@@ -23,7 +23,7 @@ This document describes the production authentication, authorization, session li
 | Applicant | 24 hours | 7 days | `APPLICANT_SESSION_IDLE_HOURS`, `APPLICANT_SESSION_ABSOLUTE_DAYS` |
 | Administrator | 30 minutes | 12 hours | `ADMIN_SESSION_IDLE_MINUTES`, `ADMIN_SESSION_ABSOLUTE_HOURS` |
 
-- Sessions rotate on every sign-in, password change, and MFA enrollment/verification (any prior cookie is revoked in `AuthSession` before issuing a new token).
+- Sessions rotate on every sign-in, and password change (any prior cookie is revoked in `AuthSession` before issuing a new token).
 - Cookies (`vt_applicant_session`, `vt_admin_session`) are **host-only**, `HttpOnly`, `SameSite=Lax`, `Path=/`, and `Secure` in production (`NODE_ENV === "production"`).
 
 ---
@@ -50,7 +50,7 @@ Authoritative route policy lives in `lib/auth/route-policy.ts`.
 | `/accommodation/new`, `/accommodation/[id]/edit` | `SIGNED_IN_PROTECTED` | Edge `middleware.ts` gate + API ownership checks (`canManageListing`). |
 | `/admin`, `/admin/*` (except `/admin/login`) | `ADMIN_PROTECTED` | Edge `middleware.ts` preliminary redirect + `app/admin/layout.tsx` (`force-dynamic`) server check via `requireAdminPage()`. |
 | `/api/applicant/me*`, `/api/applicant/sessions` | `APPLICANT_PROTECTED` | `requireApplicant()` derives `applicantId` strictly from verified `AuthSession` (prevents BOLA/IDOR); emits `private, no-store`. |
-| `/api/admin/*`, `/api/announcements` (POST), `/api/announcements/[id]`, `/api/applicants/[id]` (PATCH/DELETE) | `ADMIN_PROTECTED` | `requireAdmin()` returns `401` for guests and `403` for applicants; requires MFA-verified `ADMIN` session. |
+| `/api/admin/*`, `/api/announcements` (POST), `/api/announcements/[id]`, `/api/applicants/[id]` (PATCH/DELETE) | `ADMIN_PROTECTED` | `requireAdmin()` returns `401` for guests and `403` for applicants; requires a valid `ADMIN` session. |
 | `/api/listings/[id]/contact` | `SIGNED_IN_PROTECTED` | `getActor()` rejects guests with `401`; rate-limited; `private, no-store`. |
 | `/api/cron/refresh` | `CRON` | Bearer `CRON_SECRET` header verification. |
 
@@ -78,13 +78,21 @@ Authoritative route policy lives in `lib/auth/route-policy.ts`.
 
 ---
 
-## 5. Administrator MFA & Recovery
+## 5. Administrator Sign-in
 
-- **Mandatory TOTP (`lib/auth/totp.ts`, `app/api/admin/mfa/*`)**:
-  - Password verification alone never issues a full `vt_admin_session` cookie.
-  - Enrolled admins receive a single-use `ADMIN_MFA_CHALLENGE` grant and must complete 6-digit RFC 6238 TOTP (or single-use `XXXX-XXXX-XXXX` backup recovery code) before a session is issued.
-  - Un-enrolled admins are directed through mandatory first-time TOTP enrollment (`ADMIN_MFA_ENROLL`) and issued 10 single-use bcrypt-hashed `AdminRecoveryCode` records.
-  - TOTP secrets are encrypted at rest with AES-256-GCM using a key derived from `AUTH_SECRET`.
+- Administrators sign in with email + password only, in every environment. There is no MFA/TOTP. Passwords are bcrypt-hashed; login is rate limited per IP and per email; sessions are server-side and revocable.
+
+---
+
+## 5a. Administrator Accounts & Roles
+
+- Roles: `SUPER_ADMIN` (everything, including security and account management) and `ADMIN`. A plain `ADMIN` may manage other plain administrators only when granted `admins.manage` by a super administrator; nobody but a super administrator can touch, create or promote a super administrator.
+- Management API (`/api/admin/administrators`, `lib/auth/admin-management.ts`) authorizes on the server via `requireAdminManager()`; every sensitive action also requires the actor's current password (recent authentication, rate limited).
+- Guards: no self suspend/remove/role change; the last active super administrator cannot be suspended, removed or demoted (serializable transaction); suspend, role change, email change, and password reset revoke the target's sessions.
+- New accounts: any email domain, bcrypt (cost 12) hashed passwords, strength rules in `lib/password.ts`, optional temporary password (`mustChangePassword`, enforced by `requireAdmin()` until changed). In production they stay `PENDING_VERIFICATION` until the emailed single-use link is used.
+- Password reset: `/admin/forgot-password` -> single-use, 30 minute `ADMIN_PASSWORD_RESET` grant sent straight over SMTP (never stored in `EmailJob`); the endpoint never reveals whether an email exists.
+- Every action is written to `AuthAuditLog` without passwords, tokens or hashes.
+- Recovery: `npm run admin:promote -- <email>` grants SUPER_ADMIN; builds also promote the oldest active administrator when none exists.
 
 ---
 
@@ -102,5 +110,5 @@ Authoritative route policy lives in `lib/auth/route-policy.ts`.
 
 1. **Pre-deploy**: Back up Postgres before running migrations. Verify `AUTH_SECRET` (>= 32 random bytes), `DATABASE_URL`, `DIRECT_URL`, `SITE_URL`, and SMTP env vars are set.
 2. **Database migration**: Run `npx prisma migrate deploy` (additive migration `7_auth_security_hardening` only — preserves 100% of existing data).
-3. **Build & deploy**: Run `npm run build` and deploy. Existing stateless JWT cookies are rejected by the new opaque-token store, cleanly prompting users and admins to sign in under the hardened session architecture (first-time admin sign-in will prompt TOTP enrollment).
+3. **Build & deploy**: Run `npm run build` and deploy. Existing stateless JWT cookies are rejected by the new opaque-token store, cleanly prompting users and admins to sign in under the hardened session architecture.
 4. **Rollback**: Application code can be rolled back without dropping the additive `AuthSession`, `AuthGrant`, `AdminRecoveryCode`, `RateLimitBucket`, or `AuthAuditLog` tables; existing `Applicant` and `AdminUser` rows remain intact.

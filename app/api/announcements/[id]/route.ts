@@ -16,7 +16,7 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
     where: { id: params.id },
     data: { ...parsed.data, ...(parsed.data.consulate !== undefined ? { consulate: parsed.data.consulate || null } : {}) },
   });
-  revalidatePath("/");
+  revalidatePath("/overview");
   revalidatePath("/announcements");
   return NextResponse.json({ announcement });
 }
@@ -26,7 +26,7 @@ export async function DELETE(_req: NextRequest, { params }: { params: { id: stri
   if (!auth.ok) return auth.response;
 
   await prisma.announcement.delete({ where: { id: params.id } });
-  revalidatePath("/");
+  revalidatePath("/overview");
   revalidatePath("/announcements");
   return NextResponse.json({ ok: true });
 }

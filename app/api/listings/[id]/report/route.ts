@@ -3,14 +3,15 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { apiError, clientKey, getActor } from "@/lib/permissions";
 import { reportSchema } from "@/lib/validations";
-import { rateLimit } from "@/lib/rate-limit";
+import { limitOr429 } from "@/lib/rate-limit";
 import { REPORT_AUTO_REVIEW_THRESHOLD } from "@/lib/marketplace";
 
 // POST /api/listings/:id/report — anyone can report a live listing, once. Several distinct reports pull it back into review.
 export async function POST(req: NextRequest, { params }: { params: { id: string } }) {
   const actor = await getActor();
   const reporterKey = actor.role === "applicant" ? actor.applicantId : actor.role === "admin" ? `admin:${actor.email}` : `ip:${clientKey(req)}`;
-  if (!rateLimit(`report:${reporterKey}`, 5, 3600_000)) return apiError("Too many reports. Please try again later.", 429);
+  const limited = await limitOr429(`report:${reporterKey}`, 5, 3600_000, "Too many reports. Please try again later.");
+  if (limited) return limited;
 
   const parsed = reportSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });

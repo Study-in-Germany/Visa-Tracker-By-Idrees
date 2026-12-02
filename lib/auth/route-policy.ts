@@ -21,6 +21,8 @@ const PUBLIC_EXACT = new Set([
   "/about",
   "/submit",
   "/more",
+  "/overview",
+  "/german-classes",
   "/landing-page",
   "/manifest.webmanifest",
   "/offline.html",
@@ -30,12 +32,19 @@ const PUBLIC_PREFIXES = [
   "/tracker/",
   "/universities/",
   "/programmes/",
+  "/resources/",
+  "/email/",
+  "/german-classes/",
+  "/api/german/",
 ];
 
 const AUTH_FLOW_EXACT = new Set([
   "/login",
   "/register",
   "/admin/login",
+  "/admin/forgot-password",
+  "/admin/reset-password",
+  "/admin/verify-email",
   "/forgot-access-code",
   "/unsubscribe",
 ]);

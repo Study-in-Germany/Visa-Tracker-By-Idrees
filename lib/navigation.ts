@@ -7,7 +7,7 @@ export type NavItem = {
   shortLabel?: string;
   icon: IconName;
   exact?: boolean;
-  badge?: "pending" | "moderation";
+  badge?: "pending" | "moderation" | "messages";
   external?: boolean;
 };
 
@@ -87,7 +87,7 @@ const ADMIN_SECTIONS: NavSection[] = [
       { href: "/admin/accommodation", label: "Accommodation", icon: "building", badge: "moderation" },
     ],
   },
-  { title: "Content", items: [{ href: "/admin/announcements", label: "Announcements", icon: "megaphone" }] },
+  { title: "Content", items: [{ href: "/admin/announcements", label: "Announcements", icon: "megaphone" }, { href: "/admin/german", label: "German classes", icon: "messagesSquare" }, { href: "/admin/messages", label: "Messages & Feedback", icon: "inbox", badge: "messages" }] },
   {
     title: "Email Broadcasts",
     items: [
@@ -165,7 +165,7 @@ const FOCUSED_ROUTES = new Set([
 
 export function isFocusedWorkflowRoute(pathname: string): boolean {
   if (FOCUSED_ROUTES.has(pathname)) return true;
-  if (pathname === "/" || pathname === "/german-classes") return true;
+  if (pathname === "/" || pathname === "/german-classes" || pathname.startsWith("/german-classes/")) return true;
   if (pathname === "/landing-page" || pathname.startsWith("/landing-page/")) return true;
   if (pathname.startsWith("/email/")) return true;
   if (/^\/accommodation\/[^/]+\/edit$/.test(pathname)) return true;
@@ -249,6 +249,8 @@ export function getRouteMeta(pathname: string, role: SessionInfo["role"]): Route
       showBottomNav: true,
     };
   }
+  if (pathname === "/admin/german") return { title: "German classes", headerKind: "main", searchMode: "none", showBottomNav: true };
+  if (pathname === "/admin/messages") return { title: "Messages & Feedback", headerKind: "main", searchMode: "none", showBottomNav: true };
   if (pathname.startsWith("/admin/email")) {
     const titles: Record<string, string> = { "/admin/email": "Email Broadcasts", "/admin/email/campaigns": "Campaigns", "/admin/email/templates": "Templates", "/admin/email/audience": "Audience", "/admin/email/resources": "Resource Library", "/admin/email/analytics": "Email analytics", "/admin/email/settings": "Email settings" };
     if (pathname.startsWith("/admin/email/compose") || /^\/admin\/email\/campaigns\/[^/]+/.test(pathname)) {

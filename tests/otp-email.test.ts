@@ -87,7 +87,7 @@ test("Email templates escape untrusted HTML and never expose plaintext access co
   });
   assert.equal(subMail.html.includes("<script>"), false);
   assert.ok(subMail.html.includes("&lt;script&gt;"));
-  assert.ok(subMail.html.includes("never sent by email"));
+  assert.ok(subMail.html.includes("never send access codes by email"));
 
   const annMail = announcementEmail({
     title: "Slots opened",
@@ -97,7 +97,7 @@ test("Email templates escape untrusted HTML and never expose plaintext access co
     unsubscribeUrl: "https://example.com/unsubscribe?token=abc",
   });
   assert.equal(annMail.html.includes("<img src=x"), false);
-  assert.ok(annMail.html.includes("not an official embassy communication"));
+  assert.ok(annMail.html.includes("isn&#8217;t an official embassy notice") || annMail.html.includes("official embassy notice"));
   assert.ok(annMail.html.includes("Unsubscribe from announcements"));
 });
 

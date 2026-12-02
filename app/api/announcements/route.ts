@@ -45,7 +45,7 @@ export async function POST(req: NextRequest) {
     console.error("[announcements] email queue dispatch failed:", err);
   }
 
-  revalidatePath("/");
+  revalidatePath("/overview");
   revalidatePath("/announcements");
   return NextResponse.json(
     {

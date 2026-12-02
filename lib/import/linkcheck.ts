@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/db";
 import { normalizeUrl, SITE_UA, sleep } from "./util";
+import { isPublicHttpUrl } from "@/lib/security/ssrf";
 import { registerHandler, type Handler } from "./runner";
 
 /**
@@ -40,6 +41,10 @@ async function request(url: string, method: "HEAD" | "GET") {
  * Retries once on server errors and waits briefly afterwards so no host is hammered.
  */
 export async function checkUrl(url: string, log?: (m: string) => void): Promise<number> {
+  if (!isPublicHttpUrl(url)) {
+    log?.(`Refusing to request non-public address: ${url}`);
+    return 0;
+  }
   const origin = new URL(url).origin;
   if (!(await allowedByRobots(origin))) {
     log?.(`robots.txt disallows ${url}; not requested`);

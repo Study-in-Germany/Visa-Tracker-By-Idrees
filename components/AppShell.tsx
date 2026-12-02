@@ -1,5 +1,6 @@
 "use client";
 
+import { isAdminAuthPath } from "@/lib/auth/admin-paths";
 import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -34,7 +35,7 @@ function ShellInner({ children }: { children: React.ReactNode }) {
 
   const session = useSession();
   const isFocused = isFocusedWorkflowRoute(pathname);
-  const inAdmin = pathname.startsWith("/admin") && pathname !== "/admin/login";
+  const inAdmin = pathname.startsWith("/admin") && !isAdminAuthPath(pathname);
   const inDashboard = pathname.startsWith("/dashboard");
   const isTrackerWorkspace = pathname === "/tracker";
   const isAdminViewer = session.role === "admin";
@@ -43,6 +44,8 @@ function ShellInner({ children }: { children: React.ReactNode }) {
   const pendingCount = pending.data?.count ?? 0;
   const moderation = useApi<{ count: number }>(inAdmin ? "/api/listings?scope=admin&status=PENDING_REVIEW&pageSize=1" : null);
   const moderationCount = moderation.data?.count ?? 0;
+  const messages = useApi<{ total: number }>(inAdmin ? "/api/admin/messages?status=NEW&pageSize=1" : null);
+  const messagesCount = messages.data?.total ?? 0;
 
   useEffect(() => {
     try {
@@ -114,6 +117,7 @@ function ShellInner({ children }: { children: React.ReactNode }) {
             onCloseDrawer={() => setDrawer(false)}
             pendingCount={pendingCount}
             moderationCount={moderationCount}
+            messagesCount={messagesCount}
           />
 
           <div className={`flex min-w-0 flex-1 flex-col overflow-x-clip ${isTrackerWorkspace ? "md:min-h-0 md:overflow-hidden" : ""}`}>

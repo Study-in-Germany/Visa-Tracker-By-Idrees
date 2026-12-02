@@ -38,7 +38,7 @@ This repository enforces strict separation between statistical/database logic an
 3. **Never implement logout without server-side revocation.** Logout (`POST /api/applicant/logout`, `POST /api/admin/logout`) must revoke the `AuthSession` row in PostgreSQL, expire cookies with matching attributes, reset client query caches (`resetApiCache()`), broadcast cross-tab logout, and perform a hard navigation.
 4. **Never expose OTP codes, access codes, or reusable session tokens.** Never log OTPs, access codes, passwords, or raw session tokens. Never persist plaintext OTP codes in `EmailJob` or return them in API responses.
 5. **Never cache private authenticated responses across users.** Protected routes and private API endpoints (`/api/session`, `/api/applicant/*`, `/api/admin/*`, `/dashboard/*`, `/admin/*`) must emit `Cache-Control: private, no-store, no-cache, must-revalidate` and `Vary: Cookie`, and must be excluded from service worker caching in `public/sw.js`.
-6. **Never bypass administrator authorization or MFA.** Admin sessions require server-verified `ADMIN` role, `totpEnabledAt`, and `mfaVerifiedAt`, with strict 30-minute idle and 12-hour absolute timeouts.
+6. **Never bypass administrator authorization.** Admin sessions use email + password only (no MFA/TOTP) and require a server-verified `ADMIN` role, with strict 30-minute idle and 12-hour absolute timeouts.
 7. **Never permit production development bypasses.** `DEMO-*` credentials and `/visual-fixtures` must remain disabled in `NODE_ENV === "production"`.
 8. **Never weaken authentication or run destructive migrations.** Always use additive migrations (`CREATE TABLE IF NOT EXISTS`, `ADD COLUMN IF NOT EXISTS`) to preserve all existing applicant records, Tracking IDs, and historical data.
 

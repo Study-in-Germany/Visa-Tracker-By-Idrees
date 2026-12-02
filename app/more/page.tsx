@@ -182,7 +182,7 @@ export default function MorePage() {
               href="/login"
               className="flex min-h-[48px] items-center gap-3 px-3.5 py-2.5 text-[13px] font-medium text-ink-900 transition-colors hover:bg-[rgb(var(--hover))]"
             >
-              <Icon name="logIn" size={19} className="shrink-0 text-mute" />
+              <Icon name="user" size={19} className="shrink-0 text-mute" />
               <span className="flex-1">Applicant login</span>
               <Icon name="chevronRight" size={16} className="shrink-0 text-mute" />
             </Link>

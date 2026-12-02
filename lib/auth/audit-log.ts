@@ -1,3 +1,4 @@
+import { getClientIp } from "@/lib/security/client-ip";
 import { createHash } from "node:crypto";
 import type { NextRequest } from "next/server";
 import { prisma } from "@/lib/db";
@@ -22,12 +23,7 @@ function sanitizeMetadata(obj: Record<string, unknown> | undefined): Record<stri
 }
 
 export function getRequestIp(req?: NextRequest | Request | null): string {
-  if (!req) return "unknown";
-  return (
-    req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-    req.headers.get("x-real-ip")?.trim() ||
-    "unknown"
-  );
+  return getClientIp(req);
 }
 
 export function getRequestUserAgent(req?: NextRequest | Request | null): string | null {
@@ -37,7 +33,8 @@ export function getRequestUserAgent(req?: NextRequest | Request | null): string 
 
 export function hashIp(ip: string | null | undefined): string | null {
   if (!ip || ip === "unknown") return null;
-  const secret = process.env.AUTH_SECRET || "fallback-audit-salt";
+  const secret = process.env.AUTH_SECRET;
+  if (!secret) return null; // never hash with a guessable fallback salt
   return createHash("sha256").update(`${secret}:ip:${ip}`).digest("hex").slice(0, 24);
 }
 

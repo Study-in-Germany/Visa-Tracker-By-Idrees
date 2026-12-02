@@ -9,6 +9,9 @@ const config: Config = {
   content: ["./app/**/*.{ts,tsx}", "./components/**/*.{ts,tsx}", "./lib/**/*.{ts,tsx}"],
   theme: {
     extend: {
+      // One stacking scale for the whole app. Anything that opens FROM something must sit above it:
+      // modal < popover (select / date menus inside dialogs) < tooltip < toast < critical (splash, route progress).
+      zIndex: { sticky: "10", nav: "40", drawer: "50", modal: "90", popover: "100", tooltip: "110", toast: "120", critical: "200" },
       colors: {
         paper: { DEFAULT: v("paper"), raised: v("paper-raised"), sunk: v("paper-sunk") },
         chrome: v("chrome"),

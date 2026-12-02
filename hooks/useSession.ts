@@ -1,5 +1,6 @@
 "use client";
 
+import { isAdminAuthPath } from "@/lib/auth/admin-paths";
 import {
   createContext,
   createElement,
@@ -18,6 +19,8 @@ export type SessionInfo = {
   role: "admin" | "applicant" | "guest";
   publicId?: string;
   email?: string;
+  /** Admin sessions only: may open the Administrators page (display hint; enforced server-side). */
+  canManageAdmins?: boolean;
   name?: string;
   university?: string | null;
   consulate?: string | null;
@@ -45,7 +48,7 @@ function redirectToAuthGateIfProtected(role: SessionInfo["role"]) {
   const pathname = window.location.pathname;
   if (pathname.startsWith("/dashboard") && role !== "applicant") {
     window.location.replace(`/login?next=${encodeURIComponent(pathname + window.location.search)}`);
-  } else if (pathname.startsWith("/admin") && pathname !== "/admin/login" && role !== "admin") {
+  } else if (pathname.startsWith("/admin") && !isAdminAuthPath(pathname) && role !== "admin") {
     window.location.replace(`/admin/login?next=${encodeURIComponent(pathname + window.location.search)}`);
   }
 }
@@ -156,6 +159,7 @@ export function SessionProvider({
       role: active.role,
       publicId: active.publicId,
       email: active.email,
+      canManageAdmins: active.canManageAdmins,
       name: active.name,
       university: active.university,
       consulate: active.consulate,

@@ -31,7 +31,7 @@ export async function PATCH(req: NextRequest) {
     },
   });
   invalidateForecastCache();
-  revalidatePath("/");
+  revalidatePath("/overview");
   revalidatePath("/tracker");
   revalidatePath("/analytics");
   revalidatePath("/calculator");

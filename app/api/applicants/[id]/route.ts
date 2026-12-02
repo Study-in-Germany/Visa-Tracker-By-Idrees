@@ -10,7 +10,7 @@ import { privateJson } from "@/lib/security/cache-policy";
 
 function revalidatePublicViews(publicId?: string | null) {
   invalidateForecastCache();
-  revalidatePath("/");
+  revalidatePath("/overview");
   revalidatePath("/tracker");
   revalidatePath("/analytics");
   revalidatePath("/about");
@@ -35,7 +35,7 @@ export async function GET(_req: NextRequest, { params }: { params: { id: string 
   }
 
   if (!session) {
-    const { name, email, notes, accessCodeHash, unsubscribeToken, sessionVersion: _sv, disabledAt: _da, ...rest } = applicant;
+    const { name, email, notes, accessCodeHash, unsubscribeToken, sessionVersion: _sv, emailKey: _ek, submissionKey: _sk, disabledAt: _da, ...rest } = applicant;
     return NextResponse.json({
       applicant: {
         ...rest,
@@ -44,7 +44,7 @@ export async function GET(_req: NextRequest, { params }: { params: { id: string 
     });
   }
 
-  const { accessCodeHash, unsubscribeToken, sessionVersion: _sv, disabledAt: _da, ...safe } = applicant;
+  const { accessCodeHash, unsubscribeToken, sessionVersion: _sv, emailKey: _ek, submissionKey: _sk, disabledAt: _da, ...safe } = applicant;
   return privateJson({ applicant: safe });
 }
 
@@ -131,7 +131,7 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
 
   revalidatePublicViews(updated.publicId);
 
-  const { accessCodeHash, unsubscribeToken, sessionVersion: _sv, disabledAt: _da, ...safe } = updated;
+  const { accessCodeHash, unsubscribeToken, sessionVersion: _sv, emailKey: _ek, submissionKey: _sk, disabledAt: _da, ...safe } = updated;
   return NextResponse.json({ applicant: safe });
 }
 

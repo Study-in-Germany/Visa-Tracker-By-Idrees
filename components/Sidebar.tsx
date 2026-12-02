@@ -22,6 +22,7 @@ export default function Sidebar({
   onCloseDrawer,
   pendingCount,
   moderationCount,
+  messagesCount = 0,
 }: {
   inAdmin: boolean;
   session: SessionInfo & { loading?: boolean };
@@ -31,6 +32,7 @@ export default function Sidebar({
   onCloseDrawer: () => void;
   pendingCount: number;
   moderationCount: number;
+  messagesCount?: number;
 }) {
   const pathname = usePathname();
   const { logout } = useSession();
@@ -39,7 +41,7 @@ export default function Sidebar({
   const [loggingOut, setLoggingOut] = useState(false);
   const [logoutError, setLogoutError] = useState<string | null>(null);
 
-  const sections = getNavSections(inAdmin, session.role);
+  const sections = getNavSections(inAdmin, session.role, session.canManageAdmins);
   const isAuthenticated = session.role === "admin" || session.role === "applicant";
   const isAdminViewer = session.role === "admin";
 
@@ -79,7 +81,7 @@ export default function Sidebar({
       <div className={`flex h-14 shrink-0 items-center px-3 ${compact ? "justify-center" : "justify-between"}`}>
         {isMobileDrawer ? (
           <>
-            <Link href="/" onClick={onCloseDrawer} className="flex items-center gap-2.5 px-1">
+            <Link href="/overview" onClick={onCloseDrawer} className="flex items-center gap-2.5 px-1">
               <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-line bg-paper-raised">
                 <LogoMark size={24} />
               </div>
@@ -142,7 +144,7 @@ export default function Sidebar({
               {section.items.map((item) => {
                 const active = isActive(item);
                 const badgeValue =
-                  item.badge === "pending" ? pendingCount : item.badge === "moderation" ? moderationCount : 0;
+                  item.badge === "pending" ? pendingCount : item.badge === "moderation" ? moderationCount : item.badge === "messages" ? messagesCount : 0;
 
                 return (
                   <li key={item.href}>
@@ -256,7 +258,7 @@ export default function Sidebar({
             }`}
           >
             <span className="flex h-10 w-10 shrink-0 items-center justify-center">
-              <Icon name="logIn" size={18} className="text-mute group-hover:text-ink-900" />
+              <Icon name="user" size={18} className="text-mute group-hover:text-ink-900" />
             </span>
             {!compact && <span className="flex-1 truncate pr-2.5">Applicant login</span>}
           </Link>
@@ -286,7 +288,7 @@ export default function Sidebar({
 
       {/* Slide-over drawer (Admin mobile drawer or optional fallback) */}
       {drawerOpen && (
-        <div className="fixed inset-0 z-50 lg:hidden">
+        <div className="fixed inset-0 z-drawer lg:hidden">
           <div className="fixed inset-0 bg-black/45 backdrop-blur-xs" onClick={onCloseDrawer} aria-hidden="true" />
           <div
             role="dialog"

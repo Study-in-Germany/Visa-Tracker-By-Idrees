@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import { requireApplicant } from "@/lib/auth/authorization";
 import { prisma } from "@/lib/db";
+import { emailIdentityWhere } from "@/lib/identity/lookup";
 import { rateLimitPersistent } from "@/lib/rate-limit";
 import { emailVerificationRequestSchema } from "@/lib/validations";
 import { invalidateOtpById, issueOtp, normalizeOtpEmail } from "@/lib/otp";
@@ -23,7 +24,7 @@ export async function POST(req: NextRequest) {
   if (!rl.ok) {
     return privateJson(
       { error: "Too many verification attempts. Please wait a few minutes." },
-      { status: 429 }
+      { status: 429, headers: { "Retry-After": String(rl.retryAfterSeconds ?? 60) } }
     );
   }
 
@@ -47,6 +48,16 @@ export async function POST(req: NextRequest) {
   if (!applicant) return privateJson({ error: "Not found" }, { status: 404 });
 
   const email = normalizeOtpEmail(parsed.data.email);
+  const owner = await prisma.applicant.findFirst({
+    where: { id: { not: applicant.id }, ...emailIdentityWhere(email) },
+    select: { id: true },
+  });
+  if (owner) {
+    return privateJson(
+      { code: "EMAIL_ALREADY_REGISTERED", error: "This email address is already registered to another entry." },
+      { status: 409 }
+    );
+  }
   const issued = await issueOtp({
     email,
     purpose: "EMAIL_VERIFY",
@@ -61,7 +72,7 @@ export async function POST(req: NextRequest) {
           error: `Please wait ${issued.retryAfterSeconds}s before requesting another code.`,
           retryAfterSeconds: issued.retryAfterSeconds,
         },
-        { status: 429 }
+        { status: 429, headers: { "Retry-After": String(issued.retryAfterSeconds ?? 60) } }
       );
     }
     return privateJson(

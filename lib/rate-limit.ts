@@ -1,3 +1,4 @@
+import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 
 /** In-memory sliding-window limiter (used as fast fallback or in unit tests). */
@@ -32,29 +33,46 @@ export async function rateLimitPersistent(
   try {
     const now = new Date();
     const expiresAt = new Date(now.getTime() + windowMs);
+    // Single atomic statement: concurrent requests can neither lose increments nor reset each other's window.
+    const rows = await prisma.$queryRaw<{ count: number; expiresAt: Date }[]>`
+      INSERT INTO "RateLimitBucket" ("key", "count", "windowStart", "expiresAt")
+      VALUES (${key}, 1, ${now}, ${expiresAt})
+      ON CONFLICT ("key") DO UPDATE SET
+        "count" = CASE WHEN "RateLimitBucket"."expiresAt" <= ${now} THEN 1 ELSE "RateLimitBucket"."count" + 1 END,
+        "windowStart" = CASE WHEN "RateLimitBucket"."expiresAt" <= ${now} THEN ${now} ELSE "RateLimitBucket"."windowStart" END,
+        "expiresAt" = CASE WHEN "RateLimitBucket"."expiresAt" <= ${now} THEN ${expiresAt} ELSE "RateLimitBucket"."expiresAt" END
+      RETURNING "count", "expiresAt"`;
+    const bucket = rows[0];
+    if (!bucket) throw new Error("rate-limit upsert returned no row");
 
-    const bucket = await prisma.$transaction(async (tx) => {
-      const existing = await tx.rateLimitBucket.findUnique({ where: { key } });
-      if (!existing || existing.expiresAt <= now) {
-        return tx.rateLimitBucket.upsert({
-          where: { key },
-          create: { key, count: 1, windowStart: now, expiresAt },
-          update: { count: 1, windowStart: now, expiresAt },
-        });
-      }
-      return tx.rateLimitBucket.update({
-        where: { key },
-        data: { count: { increment: 1 } },
-      });
-    });
-
-    if (bucket.count > max) {
-      const retryAfterSeconds = Math.max(1, Math.ceil((bucket.expiresAt.getTime() - now.getTime()) / 1000));
+    if (Number(bucket.count) > max) {
+      const retryAfterSeconds = Math.max(1, Math.ceil((new Date(bucket.expiresAt).getTime() - now.getTime()) / 1000));
       return { ok: false, retryAfterSeconds };
     }
     return { ok: true };
   } catch {
+    // DB unavailable: degrade to the per-instance limiter rather than failing open completely.
     const ok = rateLimit(key, max, windowMs);
     return ok ? { ok: true } : { ok: false, retryAfterSeconds: Math.ceil(windowMs / 1000) };
   }
+}
+
+/** Standard 429 response with Retry-After, shared by every limited endpoint. */
+export function tooManyRequests(message: string, retryAfterSeconds = 60): NextResponse {
+  return NextResponse.json(
+    { error: message },
+    {
+      status: 429,
+      headers: {
+        "Retry-After": String(Math.max(1, Math.ceil(retryAfterSeconds))),
+        "Cache-Control": "private, no-store",
+      },
+    }
+  );
+}
+
+/** Returns a 429 response when the limit is exceeded, otherwise null. */
+export async function limitOr429(key: string, max: number, windowMs: number, message: string): Promise<NextResponse | null> {
+  const r = await rateLimitPersistent(key, max, windowMs);
+  return r.ok ? null : tooManyRequests(message, r.retryAfterSeconds ?? Math.ceil(windowMs / 1000));
 }

@@ -15,7 +15,7 @@ export async function POST(req: NextRequest) {
 
   const ipLimit = await rateLimitPersistent(`recovery-reset-ip:${ip}`, 10, 10 * 60_000);
   if (!ipLimit.ok) {
-    return privateJson({ error: "Too many attempts. Please wait a few minutes." }, { status: 429 });
+    return privateJson({ error: "Too many attempts. Please wait a few minutes." }, { status: 429, headers: { "Retry-After": String(ipLimit.retryAfterSeconds ?? 60) } });
   }
 
   const body = await req.json().catch(() => null);

@@ -1,5 +1,6 @@
 "use client";
 
+import { isAdminAuthPath } from "@/lib/auth/admin-paths";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -18,7 +19,7 @@ import type { ApplicantsResponse, ApplicantRow } from "@/lib/types";
 export default function GlobalSearch() {
   const router = useRouter();
   const pathname = usePathname();
-  const inAdmin = pathname.startsWith("/admin") && pathname !== "/admin/login";
+  const inAdmin = pathname.startsWith("/admin") && !isAdminAuthPath(pathname);
   const listPath = inAdmin ? "/admin/applicants" : "/tracker";
 
   const [text, setText] = useState("");

@@ -22,7 +22,8 @@ import {
 import Toggle from "@/components/ui/Toggle";
 import IntakeSelect from "@/components/IntakeSelect";
 import { GENDER_OPTIONS, PROVINCE_OPTIONS, VISA_TYPE_OPTIONS } from "@/lib/options";
-import { GENDER_LABELS } from "@/lib/constants";
+import { GENDER_LABELS, VISA_STATUS_LABELS } from "@/lib/constants";
+import WelcomeJourney from "@/components/submit/WelcomeJourney";
 
 const initialForm = {
   name: "",
@@ -70,6 +71,10 @@ interface SubmitResult {
   accessCode?: string;
   emailConfirmationSent?: boolean;
   email?: string;
+  name?: string;
+  consulate?: string;
+  statusLabel?: string;
+  submittedAt?: string;
 }
 
 function CopyRow({ label, value }: { label: string; value: string }) {
@@ -113,6 +118,7 @@ export default function SubmitPage() {
   const [anonymous, setAnonymous] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [emailTaken, setEmailTaken] = useState(false);
   const [result, setResult] = useState<SubmitResult | null>(null);
   const [showDiscardModal, setShowDiscardModal] = useState(false);
   const top = useRef<HTMLDivElement>(null);
@@ -229,9 +235,9 @@ export default function SubmitPage() {
   const exitWizard = useCallback(() => {
     setShowDiscardModal(false);
     if (typeof window !== "undefined" && window.history.length > 1) {
-      router.push("/");
+      router.push("/overview");
     } else {
-      router.push("/");
+      router.push("/overview");
     }
   }, [router]);
 
@@ -269,6 +275,7 @@ export default function SubmitPage() {
     if (submittingRef.current) return;
     submittingRef.current = true;
     setError("");
+    setEmailTaken(false);
     setLoading(true);
     try {
       const { gender, ...rest } = form;
@@ -291,6 +298,10 @@ export default function SubmitPage() {
         accessCode: data.accessCode,
         emailConfirmationSent: Boolean(data.emailConfirmationSent),
         email: rest.email.trim() || undefined,
+        name: rest.name.trim(),
+        consulate: data.applicant?.consulate || rest.consulate,
+        statusLabel: VISA_STATUS_LABELS[data.applicant?.visaStatus] || "Waiting list",
+        submittedAt: data.applicant?.createdAt || new Date().toISOString(),
       };
       try {
         sessionStorage.setItem(RESULT_STORAGE_KEY, JSON.stringify(saved));
@@ -320,6 +331,7 @@ export default function SubmitPage() {
         if (Object.keys(mapped).length > 0) setErrors(mapped);
         if (firstBadStep !== null && firstBadStep !== step) go(firstBadStep);
       }
+      setEmailTaken(err instanceof ApiError && err.code === "EMAIL_ALREADY_REGISTERED");
       setError(err.message || "Please check the form — some fields are invalid.");
     } finally {
       submittingRef.current = false;
@@ -353,49 +365,19 @@ export default function SubmitPage() {
 
   if (result) {
     return (
-      <FocusedWorkflowLayout title="Entry submitted" onBack={() => router.push("/")} hideCancel>
-        <div className="mx-auto max-w-md pt-2">
-          <Panel>
-            <div className="space-y-2 text-center">
-              <span className="mx-auto grid h-11 w-11 place-items-center rounded-full bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400">
-                <Icon name="check" size={20} />
-              </span>
-              <h2 className="text-lg font-semibold text-ink-900">Your entry is saved</h2>
-              <p className="text-[13px] text-mute">
-                Status: <strong className="text-ink-900">Pending Review</strong>. Save these credentials now — your access code is shown once.
-              </p>
-            </div>
-
-            <div className="mt-4 space-y-2">
-              <CopyRow label="Tracking ID" value={result.publicId} />
-              {result.accessCode && <CopyRow label="Access code" value={result.accessCode} />}
-            </div>
-
-            <div className="mt-4 space-y-1.5 rounded-lg border border-line bg-paper-sunk p-3 text-xs text-mute">
-              <p className="font-semibold text-ink-900">What happens next</p>
-              <p>
-                • Sign in anytime with <strong className="text-ink-900">Tracking ID + Access code</strong>
-                {result.email ? " or request a 6-digit email OTP." : "."}
-              </p>
-              <p>• Your entry appears in My Journey &amp; forecasts right after admin approval.</p>
-              {result.email && (
-                <p>
-                  • Confirmation email: {result.emailConfirmationSent ? `sent to ${result.email}.` : `queued for ${result.email}.`}
-                </p>
-              )}
-            </div>
-
-            <div className="mt-4 flex flex-col gap-2 sm:flex-row">
-              <Link href="/login" className="btn-primary !min-h-[46px] flex-1 justify-center">
-                Sign in to my dashboard
-              </Link>
-              <button type="button" onClick={resetSubmission} className="btn-secondary !min-h-[46px] flex-1 justify-center">
-                Submit another
-              </button>
-            </div>
-          </Panel>
-        </div>
-      </FocusedWorkflowLayout>
+      <WelcomeJourney
+        data={{
+          name: result.name || "there",
+          publicId: result.publicId,
+          consulate: result.consulate || "Islamabad",
+          statusLabel: result.statusLabel || "Waiting list",
+          submittedAt: result.submittedAt || new Date().toISOString(),
+          accessCode: result.accessCode,
+          email: result.email,
+          emailConfirmationSent: result.emailConfirmationSent,
+        }}
+        onSubmitAnother={resetSubmission}
+      />
     );
   }
 
@@ -578,7 +560,19 @@ export default function SubmitPage() {
             </div>
           )}
 
-          {error && <Notice tone="error">{error}</Notice>}
+          {error && (
+            <Notice tone="error">
+              {error}
+              {emailTaken && (
+                <>
+                  {" "}
+                  <Link href={`/login?email=${encodeURIComponent(form.email.trim())}`} className="font-semibold underline">
+                    Sign in with your email
+                  </Link>
+                </>
+              )}
+            </Notice>
+          )}
         </form>
       </FocusedWorkflowLayout>
 

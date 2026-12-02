@@ -1,13 +1,24 @@
 import { NextRequest } from "next/server";
 import bcrypt from "bcryptjs";
+import { z } from "zod";
 import { prisma } from "@/lib/db";
-import { loginSchema } from "@/lib/validations";
+import {
+  createAdminSession,
+  revokeServerSessionByToken,
+  SESSION_COOKIE_NAME,
+  sessionCookieOptions,
+} from "@/lib/auth";
 import { rateLimitPersistent } from "@/lib/rate-limit";
-import { createAuthGrant } from "@/lib/auth/grants";
 import { getRequestIp, getRequestUserAgent, logAuthEvent } from "@/lib/auth/audit-log";
 import { privateJson } from "@/lib/security/cache-policy";
 
 const DUMMY_BCRYPT_HASH = "$2a$12$R9h/cIPz0gi.URNNX3kh2OPST9/PgBkqquzi.Ss7KIUgO2t0jWMUW";
+
+const loginSchema = z.object({
+  email: z.string().trim().email().max(254),
+  password: z.string().min(1).max(200),
+  rememberMe: z.boolean().optional(),
+});
 
 export async function POST(req: NextRequest) {
   const ip = getRequestIp(req);
@@ -24,7 +35,7 @@ export async function POST(req: NextRequest) {
     });
     return privateJson(
       { error: "Too many sign-in attempts. Please wait a few minutes and try again." },
-      { status: 429 }
+      { status: 429, headers: { "Retry-After": String(ipLimit.retryAfterSeconds ?? 60) } }
     );
   }
 
@@ -36,6 +47,7 @@ export async function POST(req: NextRequest) {
 
   const email = parsed.data.email.trim().toLowerCase();
   const password = parsed.data.password;
+  const rememberMe = parsed.data.rememberMe === true;
 
   const emailLimit = await rateLimitPersistent(`admin-login-email:${email}`, 8, 10 * 60_000);
   if (!emailLimit.ok) {
@@ -48,7 +60,7 @@ export async function POST(req: NextRequest) {
     });
     return privateJson(
       { error: "Too many sign-in attempts for this account. Try again later." },
-      { status: 429 }
+      { status: 429, headers: { "Retry-After": String(emailLimit.retryAfterSeconds ?? 60) } }
     );
   }
 
@@ -59,8 +71,7 @@ export async function POST(req: NextRequest) {
       email: true,
       passwordHash: true,
       disabledAt: true,
-      totpEnabledAt: true,
-      totpSecretEnc: true,
+      emailVerifiedAt: true,
     },
   });
 
@@ -89,47 +100,43 @@ export async function POST(req: NextRequest) {
     return privateJson({ error: "Invalid credentials" }, { status: 401 });
   }
 
-  // Mandatory MFA gate: never issue an authenticated admin cookie on password alone
-  if (user.totpEnabledAt && user.totpSecretEnc) {
-    const grant = await createAuthGrant({
-      purpose: "ADMIN_MFA_CHALLENGE",
-      email: user.email,
-      subjectIds: [user.id],
-      adminUserId: user.id,
-      ttlMs: 5 * 60 * 1000,
-    });
+  if (!user.emailVerifiedAt) {
     await logAuthEvent({
-      eventType: "ADMIN_MFA_CHALLENGE_ISSUED",
+      eventType: "ADMIN_LOGIN_FAILED",
       actorType: "ADMIN",
       actorId: user.id,
       ip,
       userAgent,
+      metadata: { reason: "email_unverified" },
     });
-    return privateJson({
-      ok: true,
-      mfaRequired: true,
-      challengeToken: grant.rawToken,
-    });
+    return privateJson(
+      { error: "Verify your email address before signing in. Check your inbox for the verification link." },
+      { status: 403 }
+    );
   }
 
-  // First-time / un-enrolled admin must complete TOTP enrollment before receiving a full admin session
-  const enrollGrant = await createAuthGrant({
-    purpose: "ADMIN_MFA_ENROLL",
-    email: user.email,
-    subjectIds: [user.id],
+  const priorToken = req.cookies.get(SESSION_COOKIE_NAME)?.value;
+  if (priorToken) await revokeServerSessionByToken(priorToken, "SESSION_ROTATED").catch(() => {});
+
+  const { rawToken, sessionId } = await createAdminSession({
     adminUserId: user.id,
-    ttlMs: 10 * 60 * 1000,
+    authMethod: "password",
+    amr: ["pwd"],
+    ip,
+    userAgent,
   });
+  await prisma.adminUser.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } });
   await logAuthEvent({
-    eventType: "ADMIN_MFA_ENROLL_REQUIRED",
+    eventType: "ADMIN_LOGIN_SUCCESS",
     actorType: "ADMIN",
     actorId: user.id,
     ip,
     userAgent,
+    metadata: { sessionId, authMethod: "password" },
   });
-  return privateJson({
-    ok: true,
-    mfaEnrollmentRequired: true,
-    enrollmentToken: enrollGrant.rawToken,
-  });
+
+  const res = privateJson({ ok: true });
+  const opts = sessionCookieOptions({ persistent: rememberMe });
+  res.cookies.set(opts.name, rawToken, opts);
+  return res;
 }

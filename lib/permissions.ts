@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { NextRequest } from "next/server";
 import { getApplicantSession, getSession } from "@/lib/auth";
+import { getClientIp } from "@/lib/security/client-ip";
 import { privateJson } from "@/lib/security/cache-policy";
 
 /** Who is making the request. Admin and applicant sessions use separate cookies; admin wins if both exist. */
@@ -11,7 +12,7 @@ export type Actor =
 
 export async function getActor(opts?: { touch?: boolean }): Promise<Actor> {
   const admin = await getSession({ touch: opts?.touch });
-  if (admin) {
+  if (admin && !admin.mustChangePassword) {
     return {
       role: "admin",
       adminUserId: admin.adminUserId,
@@ -44,6 +45,6 @@ export const forbidden = () => apiError("You don't have permission to do that.",
 
 /** Stable, salted per-client key so signed-out visitors can be deduplicated without storing their IP. */
 export function clientKey(req: NextRequest): string {
-  const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || req.headers.get("x-real-ip") || "unknown";
+  const ip = getClientIp(req);
   return createHash("sha256").update(`${process.env.AUTH_SECRET ?? ""}:${ip}`).digest("hex").slice(0, 32);
 }

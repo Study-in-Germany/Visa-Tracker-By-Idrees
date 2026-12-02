@@ -11,7 +11,8 @@ import {
 import { requireAdmin } from "@/lib/auth/authorization";
 import { revokeAllSessionsForSubject } from "@/lib/auth/session-store";
 import { getRequestIp, getRequestUserAgent, logAuthEvent } from "@/lib/auth/audit-log";
-import { passwordProblem } from "@/lib/password";
+import { adminPasswordProblem } from "@/lib/auth/password-check";
+import { sendAdminNoticeEmail } from "@/lib/auth/admin-mail";
 import { privateJson } from "@/lib/security/cache-policy";
 
 const schema = z.object({
@@ -20,7 +21,7 @@ const schema = z.object({
 });
 
 export async function POST(req: NextRequest) {
-  const auth = await requireAdmin();
+  const auth = await requireAdmin({ allowPasswordChangePending: true });
   if (!auth.ok) return auth.response;
 
   const ip = getRequestIp(req);
@@ -30,7 +31,7 @@ export async function POST(req: NextRequest) {
   const parsed = schema.safeParse(body);
   if (!parsed.success) return privateJson({ error: "Invalid input" }, { status: 400 });
 
-  const problem = passwordProblem(parsed.data.newPassword, auth.session.email);
+  const problem = await adminPasswordProblem(parsed.data.newPassword, auth.session.email);
   if (problem) return privateJson({ error: `New password ${problem}.` }, { status: 400 });
 
   const user = await prisma.adminUser.findUnique({ where: { id: auth.session.adminUserId } });
@@ -46,8 +47,10 @@ export async function POST(req: NextRequest) {
   const passwordHash = await bcrypt.hash(parsed.data.newPassword, 12);
   await prisma.adminUser.update({
     where: { id: user.id },
-    data: { passwordHash, tokenVersion: { increment: 1 } },
+    data: { passwordHash, tokenVersion: { increment: 1 }, mustChangePassword: false },
   });
+
+  void sendAdminNoticeEmail({ to: user.email, name: user.name, event: "password_changed" });
 
   // Revoke all other admin sessions and rotate the current session
   await revokeAllSessionsForSubject("ADMIN", user.id, "PASSWORD_CHANGED");
@@ -59,8 +62,7 @@ export async function POST(req: NextRequest) {
   const { rawToken, sessionId } = await createAdminSession({
     adminUserId: user.id,
     authMethod: auth.session.authMethod,
-    mfaVerifiedAt: auth.session.mfaVerifiedAt ?? new Date(),
-    amr: ["pwd", "totp"],
+    amr: ["pwd"],
     ip,
     userAgent,
   });

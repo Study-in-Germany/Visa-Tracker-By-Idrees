@@ -10,6 +10,7 @@ import ActiveSessionsPanel from "@/components/auth/ActiveSessionsPanel";
 import { Notice } from "@/components/ui/States";
 import PasswordInput from "@/components/PasswordInput";
 import { Section } from "@/components/admin/parts";
+import { useApi } from "@/hooks/useApi";
 import { useSession } from "@/hooks/useSession";
 import { useTheme } from "@/hooks/useTheme";
 import { apiFetch, jsonInit } from "@/lib/api";
@@ -97,6 +98,7 @@ function Link2({ href, icon, title, desc }: { href: string; icon: IconName; titl
 
 export default function AdminSettingsPage() {
   const { email, logout } = useSession();
+  const me = useApi<{ name: string | null; role: string; isSuperAdmin: boolean; canManageAdmins: boolean}>("/api/admin/me");
   const { theme, setTheme } = useTheme();
   const [out, setOut] = useState(false);
   const [logoutError, setLogoutError] = useState<string | null>(null);
@@ -127,8 +129,9 @@ export default function AdminSettingsPage() {
             <div className="flex flex-wrap items-center gap-4">
               <span className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-ink-800 text-xl font-semibold text-paper-raised">{(email?.[0] || "A").toUpperCase()}</span>
               <div className="min-w-0 flex-1">
-                <p className="truncate text-[15px] font-semibold">{email || "Administrator"}</p>
-                <p className="mt-0.5 flex items-center gap-1.5 text-xs text-mute"><Icon name="shield" size={12} /> Administrator · full access</p>
+                <p className="truncate text-[15px] font-semibold">{me.data?.name || email || "Administrator"}</p>
+                {me.data?.name && <p className="truncate text-xs text-mute">{email}</p>}
+                <p className="mt-0.5 flex items-center gap-1.5 text-xs text-mute"><Icon name="shield" size={12} /> {me.data?.isSuperAdmin ? "Super administrator · full access" : "Administrator"}</p>
               </div>
               <button type="button" className="btn-secondary" onClick={() => setShowSignOutModal(true)} disabled={out}><Icon name="logout" size={14} /> {out ? "Signing out…" : "Sign out"}</button>
             </div>
@@ -154,6 +157,12 @@ export default function AdminSettingsPage() {
 
           <PasswordCard email={email} />
 
+          {me.data?.canManageAdmins && (
+            <Section flush title="Administrators" hint="Add and manage the people who can sign in to this panel.">
+              <Link2 href="/admin/administrators" icon="shield" title="Manage administrators" desc="Add administrators, change roles, reset passwords" />
+            </Section>
+          )}
+
           <Section title="Active administrator sessions" hint="Sessions expire after 30 minutes of inactivity or 12 hours maximum.">
             <ActiveSessionsPanel endpoint="/api/admin/sessions" />
           </Section>
@@ -170,6 +179,7 @@ export default function AdminSettingsPage() {
             </div>
           </Section>
 
+
           <Section flush title="Shortcuts">
             <div className="divide-y divide-line">
               <Link2 href="/admin/imports" icon="layers" title="Update data" desc="Refresh universities and programmes" />
@@ -180,7 +190,7 @@ export default function AdminSettingsPage() {
 
           <Section title="Security notes">
             <ul className="space-y-2 text-xs leading-relaxed text-mute">
-              <li className="flex gap-2"><Icon name="check" size={13} className="mt-0.5 shrink-0 text-green-600" /> Admin sessions require MFA and expire after 30 minutes idle or 12 hours max.</li>
+              <li className="flex gap-2"><Icon name="check" size={13} className="mt-0.5 shrink-0 text-green-600" /> Admin sessions expire after 30 minutes idle or 12 hours max.</li>
               <li className="flex gap-2"><Icon name="check" size={13} className="mt-0.5 shrink-0 text-green-600" /> Applicants can never open admin pages, even when signed in.</li>
               <li className="flex gap-2"><Icon name="alert" size={13} className="mt-0.5 shrink-0 text-amber-600" /> Sign out on shared computers.</li>
             </ul>

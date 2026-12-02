@@ -4,8 +4,8 @@ import { generateOpaqueToken, hashOpaqueToken, isValidOpaqueTokenFormat } from "
 export type AuthGrantPurposeValue =
   | "RECOVERY"
   | "OTP_SELECT"
-  | "ADMIN_MFA_CHALLENGE"
-  | "ADMIN_MFA_ENROLL";
+  | "ADMIN_PASSWORD_RESET"
+  | "ADMIN_EMAIL_VERIFY";
 
 export async function createAuthGrant(input: {
   purpose: AuthGrantPurposeValue;

@@ -1,11 +1,25 @@
 import type { Metadata } from "next";
-import { switzer } from "./fonts/switzer";
+import { Chakra_Petch, Plus_Jakarta_Sans } from "next/font/google";
 import "./styles/landing.css";
+
+const plusJakartaSans = Plus_Jakarta_Sans({
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-landing-sans",
+  display: "swap",
+});
+
+const chakraPetch = Chakra_Petch({
+  subsets: ["latin"],
+  weight: ["400", "500", "600"],
+  variable: "--font-landing-square",
+  display: "swap",
+});
 
 export const metadata: Metadata = {
   title: "Study in Germany by Idress",
   description:
-    "German language classes (A1 to B1), university guidance, and live community student visa queue tracking for international students preparing for Germany.",
+    "From your first German word to your first day in Germany. Live German language cohorts, university guidance, and community student visa queue tracking.",
   openGraph: {
     title: "Study in Germany by Idress",
     description:
@@ -19,5 +33,9 @@ export default function LandingPageLayout({
 }: {
   children: React.ReactNode;
 }) {
-  return <div className={switzer.variable}>{children}</div>;
+  return (
+    <div className={`${plusJakartaSans.variable} ${chakraPetch.variable}`}>
+      {children}
+    </div>
+  );
 }

@@ -44,6 +44,11 @@ model Applicant {
 
   name                String
   email               String?
+  /// Canonical identity: trim+lowercase of email. UNIQUE, so one email can own at most one entry. NULL = no email,
+  /// or a legacy duplicate awaiting reconciliation (see EmailReconciliation / docs/EMAIL_IDENTITY_MIGRATION.md).
+  emailKey            String?   @unique
+  /// Client-generated Idempotency-Key of the submission that created this entry; makes retries return the same entry.
+  submissionKey       String?   @unique
   emailVerifiedAt     DateTime?
   notifyAnnouncements Boolean   @default(true)
   notifyStatusUpdates Boolean   @default(true)
@@ -55,7 +60,7 @@ model Applicant {
   program             String?
   intake              String?
   visaType            String?
-  consulate           String  @default("Islamabad")
+  consulate           String    @default("Islamabad")
   waitingListCategory String?
   sourceOfInformation String?
   additionalDocuments String?
@@ -103,6 +108,25 @@ model Applicant {
   @@index([approval, visaStatus])
 }
 
+/// Audit + undo log for legacy duplicate-email reconciliation. Rows are never deleted.
+model EmailReconciliation {
+  id           String    @id @default(cuid())
+  batchId      String
+  /// ARCHIVED (duplicate retired, fully reversible) | FLAGGED (left untouched, needs administrator review)
+  action       String
+  emailKey     String
+  canonicalId  String?
+  archivedId   String?
+  reason       String
+  previous     Json      @default("{}")
+  merged       Json      @default("{}")
+  createdAt    DateTime  @default(now())
+  rolledBackAt DateTime?
+
+  @@index([batchId])
+  @@index([emailKey])
+}
+
 model StatusEvent {
   id          String     @id @default(cuid())
   applicant   Applicant  @relation(fields: [applicantId], references: [id], onDelete: Cascade)
@@ -128,19 +152,22 @@ model Announcement {
 }
 
 model AdminUser {
-  id            String              @id @default(cuid())
-  email         String              @unique
-  passwordHash  String
-  role          String              @default("ADMIN")
-  disabledAt    DateTime?
-  tokenVersion  Int                 @default(1)
-  totpSecretEnc String?
-  totpEnabledAt DateTime?
-  mfaUpdatedAt  DateTime?
-  createdAt     DateTime            @default(now())
+  id           String    @id @default(cuid())
+  email        String    @unique
+  passwordHash String
+  role         String    @default("ADMIN")
+  disabledAt   DateTime?
+  tokenVersion Int       @default(1)
+  createdAt    DateTime  @default(now())
 
-  sessions      AuthSession[]
-  recoveryCodes AdminRecoveryCode[]
+  name               String?
+  emailVerifiedAt    DateTime?
+  mustChangePassword Boolean   @default(false)
+  lastLoginAt        DateTime?
+  permissions        String[]  @default([])
+  createdById        String?
+
+  sessions AuthSession[]
 }
 
 // ───────────── University directory ─────────────
@@ -640,7 +667,7 @@ model ForecastSnapshot {
   @@index([generatedAt])
 }
 
-// ───────────── Server-Backed Sessions, Grants, MFA, Rate Limits & Audit Log ─────────────
+// ───────────── Server-Backed Sessions, Grants, Rate Limits & Audit Log ─────────────
 
 enum AuthSubjectType {
   APPLICANT
@@ -652,6 +679,8 @@ enum AuthGrantPurpose {
   OTP_SELECT
   ADMIN_MFA_CHALLENGE
   ADMIN_MFA_ENROLL
+  ADMIN_PASSWORD_RESET
+  ADMIN_EMAIL_VERIFY
 }
 
 model AuthSession {
@@ -663,7 +692,6 @@ model AuthSession {
   adminUser         AdminUser?      @relation(fields: [adminUserId], references: [id], onDelete: Cascade)
   adminUserId       String?
   authMethod        String
-  mfaVerifiedAt     DateTime?
   amr               String[]        @default([])
   userAgent         String?
   ipHash            String?
@@ -695,17 +723,6 @@ model AuthGrant {
   @@index([purpose, email])
 }
 
-model AdminRecoveryCode {
-  id          String    @id @default(cuid())
-  adminUser   AdminUser @relation(fields: [adminUserId], references: [id], onDelete: Cascade)
-  adminUserId String
-  codeHash    String
-  usedAt      DateTime?
-  createdAt   DateTime  @default(now())
-
-  @@index([adminUserId, usedAt])
-}
-
 model RateLimitBucket {
   key         String   @id
   count       Int      @default(0)
@@ -728,4 +745,428 @@ model AuthAuditLog {
 
   @@index([eventType, createdAt])
   @@index([actorId, createdAt])
+}
+
+// ───────────── Email Broadcasts (marketing campaigns, separate from OTP / account email) ─────────────
+
+enum EmailStream {
+  MARKETING
+  TRANSACTIONAL
+}
+
+enum EmailCampaignStatus {
+  DRAFT
+  SCHEDULED
+  QUEUED
+  SENDING
+  PAUSED
+  COMPLETED
+  PARTIALLY_FAILED
+  FAILED
+  CANCELLED
+}
+
+enum EmailRecipientStatus {
+  PENDING
+  PROCESSING
+  ACCEPTED
+  DEFERRED
+  BOUNCED
+  FAILED
+  SKIPPED
+  CANCELLED
+  UNCERTAIN
+}
+
+enum EmailSubscriptionStatus {
+  SUBSCRIBED
+  UNSUBSCRIBED
+  PENDING
+}
+
+enum EmailSuppressionReason {
+  UNSUBSCRIBE
+  HARD_BOUNCE
+  COMPLAINT
+  INVALID
+  MANUAL
+}
+
+enum EmailResourceVisibility {
+  PUBLIC
+  RESTRICTED
+}
+
+model EmailSenderIdentity {
+  id         String      @id @default(cuid())
+  label      String
+  fromName   String
+  fromEmail  String      @unique
+  replyTo    String?
+  stream     EmailStream @default(MARKETING)
+  verifiedAt DateTime?
+  isDefault  Boolean     @default(false)
+  active     Boolean     @default(true)
+  createdAt  DateTime    @default(now())
+  updatedAt  DateTime    @updatedAt
+
+  campaigns EmailCampaign[]
+}
+
+model EmailSubscription {
+  id                String                  @id @default(cuid())
+  email             String                  @unique
+  name              String?
+  applicantId       String?
+  status            EmailSubscriptionStatus @default(PENDING)
+  categories        String[]                @default([])
+  consentSource     String?
+  consentAt         DateTime?
+  unsubscribedAt    DateTime?
+  unsubscribeReason String?
+  token             String                  @unique
+  createdAt         DateTime                @default(now())
+  updatedAt         DateTime                @updatedAt
+
+  @@index([status])
+  @@index([applicantId])
+}
+
+model EmailSuppression {
+  id         String                 @id @default(cuid())
+  email      String                 @unique
+  reason     EmailSuppressionReason
+  note       String?
+  campaignId String?
+  createdAt  DateTime               @default(now())
+}
+
+model EmailTemplate {
+  id             String   @id @default(cuid())
+  name           String
+  category       String
+  description    String?
+  isSystem       Boolean  @default(false)
+  systemKey      String?  @unique
+  currentVersion Int      @default(1)
+  createdBy      String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  versions EmailTemplateVersion[]
+
+  @@index([category])
+}
+
+model EmailTemplateVersion {
+  id         String        @id @default(cuid())
+  template   EmailTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
+  templateId String
+  version    Int
+  content    Json
+  createdBy  String?
+  createdAt  DateTime      @default(now())
+
+  @@unique([templateId, version])
+}
+
+model EmailAsset {
+  id           String   @id @default(cuid())
+  storageKey   String   @unique
+  url          String
+  originalName String
+  mime         String
+  size         Int
+  width        Int?
+  height       Int?
+  sha256       String
+  alt          String?
+  variants     Json?
+  uploadedBy   String?
+  createdAt    DateTime @default(now())
+
+  @@index([createdAt])
+}
+
+model EmailResource {
+  id            String                  @id @default(cuid())
+  slug          String                  @unique
+  title         String
+  description   String?
+  category      String?
+  originalName  String
+  mime          String
+  size          Int
+  sha256        String
+  storageKey    String                  @unique
+  thumbnailUrl  String?
+  visibility    EmailResourceVisibility @default(PUBLIC)
+  downloadCount Int                     @default(0)
+  uploadedBy    String?
+  createdAt     DateTime                @default(now())
+  updatedAt     DateTime                @updatedAt
+
+  @@index([visibility])
+}
+
+model EmailAudienceSegment {
+  id        String   @id @default(cuid())
+  name      String
+  filters   Json
+  createdBy String?
+  createdAt DateTime @default(now())
+}
+
+model EmailImport {
+  id                 String   @id @default(cuid())
+  fileName           String
+  fileType           String
+  status             String   @default("PARSED")
+  totalRows          Int      @default(0)
+  validRows          Int      @default(0)
+  invalidRows        Int      @default(0)
+  duplicateRows      Int      @default(0)
+  suppressedRows     Int      @default(0)
+  consentPendingRows Int      @default(0)
+  createdBy          String?
+  createdAt          DateTime @default(now())
+
+  rows EmailImportRow[]
+}
+
+model EmailImportRow {
+  id         String      @id @default(cuid())
+  import     EmailImport @relation(fields: [importId], references: [id], onDelete: Cascade)
+  importId   String
+  email      String
+  name       String?
+  fields     Json?
+  selected   Boolean     @default(true)
+  validation String      @default("VALID")
+  consent    String      @default("PENDING")
+
+  @@index([importId])
+}
+
+model EmailCampaign {
+  id               String               @id @default(cuid())
+  name             String
+  subject          String
+  previewText      String?
+  category         String               @default("general")
+  senderIdentity   EmailSenderIdentity? @relation(fields: [senderIdentityId], references: [id], onDelete: SetNull)
+  senderIdentityId String?
+  replyTo          String?
+  status           EmailCampaignStatus  @default(DRAFT)
+  /// Structured, versioned block document (editable while DRAFT/SCHEDULED).
+  content          Json
+  /// Audience definition: sources, filters, selections, import ids.
+  audience         Json
+  /// Immutable snapshot created when the campaign is confirmed for sending.
+  htmlSnapshot     String?
+  textSnapshot     String?
+  snapshotAt       DateTime?
+  scheduledAt      DateTime?
+  startedAt        DateTime?
+  completedAt      DateTime?
+  pausedReason     String?
+  recipientCount   Int                  @default(0)
+  trackClicks      Boolean              @default(false)
+  createdBy        String?
+  createdAt        DateTime             @default(now())
+  updatedAt        DateTime             @updatedAt
+
+  recipients EmailCampaignRecipient[]
+  events     EmailDeliveryEvent[]
+
+  @@index([status, scheduledAt])
+  @@index([createdAt])
+}
+
+model EmailCampaignRecipient {
+  id            String               @id @default(cuid())
+  campaign      EmailCampaign        @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  campaignId    String
+  email         String
+  name          String?
+  applicantId   String?
+  source        String
+  fields        Json?
+  status        EmailRecipientStatus @default(PENDING)
+  attempts      Int                  @default(0)
+  nextAttemptAt DateTime             @default(now())
+  lockedAt      DateTime?
+  lastError     String?
+  messageId     String?
+  sentAt        DateTime?
+  createdAt     DateTime             @default(now())
+
+  events EmailDeliveryEvent[]
+
+  @@unique([campaignId, email])
+  @@index([campaignId, status, nextAttemptAt])
+}
+
+model EmailDeliveryEvent {
+  id          String                  @id @default(cuid())
+  campaign    EmailCampaign           @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  campaignId  String
+  recipient   EmailCampaignRecipient? @relation(fields: [recipientId], references: [id], onDelete: Cascade)
+  recipientId String?
+  type        String
+  detail      String?
+  createdAt   DateTime                @default(now())
+
+  @@index([campaignId, type])
+  @@index([recipientId])
+}
+
+model EmailSetting {
+  key       String   @id
+  value     Json
+  updatedAt DateTime @updatedAt
+}
+
+model EmailAuditLog {
+  id         String   @id @default(cuid())
+  actorId    String?
+  action     String
+  targetType String?
+  targetId   String?
+  detail     Json?
+  createdAt  DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([targetType, targetId])
+}
+
+// ───────────── German language: teachers and student reviews ─────────────
+// Kept separate from Applicant/visa tracking on purpose: a German-course student is not a visa applicant.
+
+enum GermanReviewStatus {
+  DRAFT
+  PENDING
+  PUBLISHED
+  REJECTED
+  ARCHIVED
+}
+
+enum GermanReviewSource {
+  IMPORTED // collected elsewhere (e.g. WhatsApp) and entered by an admin
+  PLATFORM // submitted publicly on this site; attendance is NOT verified
+}
+
+model GermanTeacher {
+  id                 String   @id @default(cuid())
+  slug               String   @unique
+  name               String
+  imageUrl           String?
+  imageAlt           String?
+  headline           String?
+  intro              String?
+  philosophy         String?
+  academicBackground String?
+  qualifications     String[] @default([])
+  experience         String?
+  approach           String?
+  specializations    String[] @default([])
+  levels             String[] @default([])
+  tagline            String?
+  active             Boolean  @default(true)
+  sortOrder          Int      @default(0)
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  reviews GermanTeacherReview[]
+
+  @@index([active, sortOrder])
+}
+
+model GermanTeacherReview {
+  id             String             @id @default(cuid()) // imported reviews use stable ids like "saad-hamayun-butt-001"
+  teacher        GermanTeacher      @relation(fields: [teacherId], references: [id], onDelete: Restrict)
+  teacherId      String
+  source         GermanReviewSource
+  status         GermanReviewStatus @default(PUBLISHED)
+  verified       Boolean            @default(false) // reserved; public submissions are never verified
+  idempotencyKey String?            @unique
+  contentHash    String? // sha256 of normalised lowercase content; blocks accidental duplicates
+  submitterHash  String? // hashed IP for abuse tracing only; never returned publicly
+  displayName    String?
+  anonymous      Boolean            @default(true)
+  title          String?
+  content        String // original student text; never edited by moderators
+  topics         String[]           @default([])
+  courseLevel    String?
+  batch          String?
+  // Editorial layer, kept apart from the student's words.
+  editorialTitle String?
+  featuredQuote  String?
+  editorialTopic String?
+  isFeatured     Boolean            @default(false)
+  moderationNote String? // internal only, never returned by public queries
+  moderatedById  String?
+  moderatedAt    DateTime?
+  publishedAt    DateTime?
+  createdAt      DateTime           @default(now())
+  updatedAt      DateTime           @updatedAt
+
+  @@unique([teacherId, contentHash])
+  @@index([teacherId, status, publishedAt])
+  @@index([status, createdAt])
+}
+
+// ───────── Public contact messages (landing-page composer) ─────────
+enum ContactCategory {
+  GENERAL
+  UNIVERSITIES
+  VISA_TRACKER
+  GERMAN_CLASSES
+  ACCOMMODATION
+  TECHNICAL
+  FEEDBACK
+  OTHER
+}
+
+enum ContactStatus {
+  NEW
+  READ
+  RESOLVED
+  ARCHIVED
+}
+
+enum ContactNotifyStatus {
+  PENDING
+  SENT
+  FAILED
+  SKIPPED
+}
+
+/// A message sent through the landing-page composer by email. WhatsApp conversations happen outside the app and are never stored.
+model ContactMessage {
+  id             String              @id @default(cuid())
+  name           String
+  email          String
+  category       ContactCategory
+  subject        String
+  message        String
+  status         ContactStatus       @default(NEW)
+  /// Admin notification delivery is tracked apart from the inquiry's own status.
+  notifyStatus   ContactNotifyStatus @default(PENDING)
+  notifyAttempts Int                 @default(0)
+  notifyError    String?
+  notifiedAt     DateTime?
+  idempotencyKey String              @unique
+  /// sha256 of email + normalised message; blocks accidental double submissions.
+  contentHash    String
+  /// Hashed IP for abuse tracing only.
+  submitterHash  String?
+  readAt         DateTime?
+  resolvedAt     DateTime?
+  archivedAt     DateTime?
+  createdAt      DateTime            @default(now())
+  updatedAt      DateTime            @updatedAt
+
+  @@index([status, createdAt])
+  @@index([contentHash, createdAt])
 }

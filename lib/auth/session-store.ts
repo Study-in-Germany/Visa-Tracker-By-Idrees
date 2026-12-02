@@ -26,7 +26,6 @@ export async function createServerSession(input: {
   applicantId?: string;
   adminUserId?: string;
   authMethod: string;
-  mfaVerifiedAt?: Date | null;
   amr?: string[];
   ip?: string | null;
   userAgent?: string | null;
@@ -46,7 +45,6 @@ export async function createServerSession(input: {
       applicantId: input.subjectType === "APPLICANT" ? input.applicantId ?? null : null,
       adminUserId: input.subjectType === "ADMIN" ? input.adminUserId ?? null : null,
       authMethod: input.authMethod,
-      mfaVerifiedAt: input.mfaVerifiedAt ?? null,
       amr: input.amr ?? [input.authMethod],
       userAgent: input.userAgent ? input.userAgent.slice(0, 240) : null,
       ipHash: hashIp(input.ip),
@@ -79,9 +77,11 @@ export type ValidatedAdminSession = {
   sessionId: string;
   adminUserId: string;
   email: string;
+  name: string | null;
   role: string;
+  permissions: string[];
+  mustChangePassword: boolean;
   authMethod: string;
-  mfaVerifiedAt: Date | null;
   createdAt: Date;
 };
 
@@ -93,12 +93,12 @@ export async function validateServerSession(
 export async function validateServerSession(
   rawToken: string | undefined | null,
   expectedType: "ADMIN",
-  opts?: { touch?: boolean; requireFreshMfaMs?: number }
+  opts?: { touch?: boolean }
 ): Promise<ValidatedAdminSession | null>;
 export async function validateServerSession(
   rawToken: string | undefined | null,
   expectedType: AuthSubjectTypeValue,
-  opts?: { touch?: boolean; requireFreshMfaMs?: number }
+  opts?: { touch?: boolean }
 ): Promise<ValidatedApplicantSession | ValidatedAdminSession | null> {
   if (!isValidOpaqueTokenFormat(rawToken)) return null;
 
@@ -110,7 +110,16 @@ export async function validateServerSession(
         select: { id: true, publicId: true, disabledAt: true },
       },
       adminUser: {
-        select: { id: true, email: true, role: true, disabledAt: true, totpEnabledAt: true },
+        select: {
+          id: true,
+          email: true,
+          name: true,
+          role: true,
+          permissions: true,
+          disabledAt: true,
+          emailVerifiedAt: true,
+          mustChangePassword: true,
+        },
       },
     },
   });
@@ -155,13 +164,8 @@ export async function validateServerSession(
     };
   }
 
-  // ADMIN validation: strict server-side role + MFA enforcement
-  if (!record.adminUser || record.adminUser.disabledAt) return null;
-  if (!record.adminUser.totpEnabledAt || !record.mfaVerifiedAt) return null;
-  if (opts?.requireFreshMfaMs) {
-    const ageMs = now.getTime() - record.mfaVerifiedAt.getTime();
-    if (ageMs > opts.requireFreshMfaMs) return null;
-  }
+  // ADMIN validation: server-side account state (never client state)
+  if (!record.adminUser || record.adminUser.disabledAt || !record.adminUser.emailVerifiedAt) return null;
 
   if (opts?.touch !== false && now.getTime() - record.lastActivityAt.getTime() > SESSION_TOUCH_INTERVAL_MS) {
     const { idleMs } = getAdminSessionPolicy();
@@ -179,9 +183,11 @@ export async function validateServerSession(
     sessionId: record.id,
     adminUserId: record.adminUser.id,
     email: record.adminUser.email,
+    name: record.adminUser.name,
     role: record.adminUser.role,
+    permissions: record.adminUser.permissions,
+    mustChangePassword: record.adminUser.mustChangePassword,
     authMethod: record.authMethod,
-    mfaVerifiedAt: record.mfaVerifiedAt,
     createdAt: record.createdAt,
   };
 }

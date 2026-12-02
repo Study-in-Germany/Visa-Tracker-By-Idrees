@@ -6,6 +6,7 @@ import TrackerFilterFooter from "@/components/tracker/TrackerFilterFooter";
 import Icon from "@/components/ui/Icon";
 import { EMPTY_ANALYTICS_FILTERS } from "@/hooks/useAnalyticsFilters";
 import type { AnalyticsFilterState } from "@/lib/analytics/dashboard-types";
+import { formatDisplayDate } from "@/lib/analytics/formatters";
 import AnalyticsFilterForm from "./AnalyticsFilterForm";
 
 /**
@@ -19,6 +20,8 @@ export default function AnalyticsFilterDrawer({
   values,
   universityOptions,
   intakeOptions,
+  asOfDate,
+  totalFiltered,
   onApply,
 }: {
   open: boolean;
@@ -27,6 +30,8 @@ export default function AnalyticsFilterDrawer({
   values: AnalyticsFilterState;
   universityOptions: { value: string; label: string; count?: number }[];
   intakeOptions: { value: string; label: string; count?: number }[];
+  asOfDate?: string;
+  totalFiltered?: number;
   onApply: (next: AnalyticsFilterState) => void;
 }) {
   const [mounted, setMounted] = useState(false);
@@ -110,13 +115,24 @@ export default function AnalyticsFilterDrawer({
         className="relative z-10 flex h-[100dvh] w-[380px] max-w-full flex-col border-l border-line bg-paper-raised shadow-2xl outline-none animate-[drawer-in_200ms_ease-out] motion-reduce:animate-none"
       >
         <div className="flex shrink-0 items-center justify-between border-b border-line px-5 py-3.5">
-          <div className="flex items-center gap-2">
-            <Icon name="slidersHorizontal" size={16} className="text-mute" />
-            <h2 className="text-[15px] font-semibold text-ink-900">Analytics filters</h2>
-            {draftActiveCount > 0 && (
-              <span className="inline-flex h-5 min-w-[20px] items-center justify-center rounded border border-line bg-paper-sunk px-1.5 text-[11px] font-semibold tabular-nums text-ink-700">
-                {draftActiveCount}
-              </span>
+          <div className="min-w-0">
+            <div className="flex items-center gap-2">
+              <Icon name="slidersHorizontal" size={16} className="text-mute" />
+              <h2 className="text-[15px] font-semibold text-ink-900">Analytics filters</h2>
+              {draftActiveCount > 0 && (
+                <span className="inline-flex h-5 min-w-[20px] items-center justify-center rounded border border-line bg-paper-sunk px-1.5 text-[11px] font-semibold tabular-nums text-ink-700">
+                  {draftActiveCount}
+                </span>
+              )}
+            </div>
+            {(typeof totalFiltered === "number" || asOfDate) && (
+              <p className="mt-0.5 text-[11px] tabular-nums text-mute">
+                {typeof totalFiltered === "number"
+                  ? `${totalFiltered.toLocaleString("en-US")} cohort records`
+                  : ""}
+                {typeof totalFiltered === "number" && asOfDate ? " · " : ""}
+                {asOfDate ? `As of ${formatDisplayDate(asOfDate)}` : ""}
+              </p>
             )}
           </div>
           <button

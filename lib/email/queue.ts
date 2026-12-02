@@ -6,6 +6,7 @@ import {
   announcementEmail,
   approvalNotificationEmail,
   statusUpdateEmail,
+  appointmentUpdateEmail,
   submissionConfirmationEmail,
 } from "./templates";
 import { isSmtpConfigured, sendMailWithRetry } from "./transporter";
@@ -363,13 +364,30 @@ export async function notifyApplicantStatusUpdate(opts: {
   }
 
   const label = VISA_STATUS_LABELS[opts.visaStatus] || opts.visaStatus;
-  const payload = statusUpdateEmail({
-    name: opts.name,
-    publicId: opts.publicId,
-    visaStatusLabel: label,
-    note: opts.note,
-    unsubscribeUrl: token ? buildUnsubscribeUrl(token) : undefined,
-  });
+  const unsubscribeUrl = token ? buildUnsubscribeUrl(token) : undefined;
+  let payload;
+  if (opts.visaStatus === "APPOINTMENT_SCHEDULED") {
+    const appt = await prisma.applicant
+      .findUnique({ where: { id: opts.applicantId }, select: { appointmentDate: true } })
+      .catch(() => null);
+    payload = appointmentUpdateEmail({
+      name: opts.name,
+      publicId: opts.publicId,
+      appointmentDate: appt?.appointmentDate
+        ? appt.appointmentDate.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" })
+        : null,
+      note: opts.note,
+      unsubscribeUrl,
+    });
+  } else {
+    payload = statusUpdateEmail({
+      name: opts.name,
+      publicId: opts.publicId,
+      visaStatusLabel: label,
+      note: opts.note,
+      unsubscribeUrl,
+    });
+  }
 
   await sendAndRecordImmediateEmail({
     dedupeKey: `status:${opts.applicantId}:${opts.visaStatus}:${Date.now()}`,

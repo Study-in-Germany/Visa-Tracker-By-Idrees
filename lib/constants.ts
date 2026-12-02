@@ -86,9 +86,9 @@ export const ACTIVE_STATUSES = [
 ];
 
 export const APPROVAL_LABELS: Record<string, string> = {
-  PENDING_REVIEW: "Pending review",
-  APPROVED: "Approved",
-  REJECTED: "Rejected",
+  PENDING_REVIEW: "Awaiting review (legacy)",
+  APPROVED: "Active",
+  REJECTED: "Suspended",
 };
 
 export const APPROVAL_COLORS: Record<string, string> = {

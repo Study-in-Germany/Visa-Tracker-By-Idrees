@@ -1,0 +1,47 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      # Throwaway values: CI never talks to a real database or sends email.
+      DATABASE_URL: postgresql://ci:ci@localhost:5432/ci
+      AUTH_SECRET: ci-only-secret-ci-only-secret-ci-only-0000
+      NODE_ENV: test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx tsc --noEmit
+      - run: npm run lint
+      # Unit/structural tests that need no database. DB-backed suites (auth-security, db-connection,
+      # tracking-id, analytics-dashboard) must only run against an isolated test database.
+      - run: >
+          npx tsx --test
+          tests/security-hardening.test.ts tests/architecture-boundaries.test.ts tests/analytics-adapters.test.ts
+          tests/forecasting-engine.test.ts tests/images.test.ts tests/journey-validation.test.ts
+          tests/mobile-navigation.test.ts tests/otp-email.test.ts tests/overview-metrics.test.ts
+          tests/richtext.test.ts tests/sigv4.test.ts tests/submission-pipeline.test.ts tests/whatsapp-config.test.ts
+      # Deliberately `next build` (not `npm run build`): the latter runs sync-admin against DATABASE_URL.
+      - run: npx prisma generate
+      - run: npx next build
+      - name: Dependency audit (production deps)
+        run: npm audit --omit=dev --audit-level=high
+        # Next 14.x advisories can only be cleared by a major upgrade (see PRE_DEPLOYMENT_AUDIT.md).
+        continue-on-error: true

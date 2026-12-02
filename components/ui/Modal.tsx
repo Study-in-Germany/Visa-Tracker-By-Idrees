@@ -54,7 +54,7 @@ export default function Modal({
   const width = { sm: "sm:max-w-sm", md: "sm:max-w-lg", lg: "sm:max-w-2xl", xl: "sm:max-w-4xl" }[size];
 
   return createPortal(
-    <div className={`fixed inset-0 z-[90] flex items-end justify-center ${drawer ? "sm:justify-end" : "sm:items-center sm:p-4"}`}>
+    <div className={`fixed inset-0 z-modal flex items-end justify-center ${drawer ? "sm:justify-end" : "sm:items-center sm:p-4"}`}>
       <div className="absolute inset-0 bg-ink-900/50" onClick={onClose} aria-hidden="true" />
       <div
         ref={panel}

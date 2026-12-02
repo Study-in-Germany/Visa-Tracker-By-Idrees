@@ -31,7 +31,7 @@ test.describe("Option B Segmented Queue & Transit Journey Layout, Alignment, and
   test("Public Overview renders monochrome QueueOverview, confidence popover, and Queue details drawer", async ({
     page,
   }) => {
-    await page.goto("/");
+    await page.goto("/overview");
     await page.waitForLoadState("networkidle");
 
     await expect(page.getByTestId("queue-overview")).toHaveCount(1);
@@ -180,7 +180,7 @@ test.describe("Option B Segmented Queue & Transit Journey Layout, Alignment, and
     test.setTimeout(120_000);
     for (const vp of MANDATORY_VIEWPORTS) {
       await page.setViewportSize(vp);
-      for (const url of ["/", "/visual-fixtures", "/visual-fixtures?theme=dark"]) {
+      for (const url of ["/overview", "/visual-fixtures", "/visual-fixtures?theme=dark"]) {
         await page.goto(url);
         await page.waitForLoadState("networkidle");
         const overflow = await page.evaluate(() => {
@@ -192,7 +192,7 @@ test.describe("Option B Segmented Queue & Transit Journey Layout, Alignment, and
 
     // Verify desktop sidebar collapsed vs expanded preserves zero overflow
     await page.setViewportSize({ width: 1280, height: 900 });
-    await page.goto("/");
+    await page.goto("/overview");
     await page.waitForLoadState("networkidle");
     const collapseBtn = page.getByRole("button", { name: /collapse|expand/i }).first();
     if ((await collapseBtn.count()) > 0) {

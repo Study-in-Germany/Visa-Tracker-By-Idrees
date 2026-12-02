@@ -30,7 +30,7 @@ export async function POST(req: NextRequest) {
     });
     return privateJson(
       { error: "Too many sign-in attempts. Please wait a few minutes and try again." },
-      { status: 429 }
+      { status: 429, headers: { "Retry-After": String(ipLimit.retryAfterSeconds ?? 60) } }
     );
   }
 
@@ -66,7 +66,7 @@ export async function POST(req: NextRequest) {
     });
     return privateJson(
       { error: "Too many sign-in attempts for this Tracking ID. Try again later or use Email OTP." },
-      { status: 429 }
+      { status: 429, headers: { "Retry-After": String(idLimit.retryAfterSeconds ?? 60) } }
     );
   }
 

@@ -33,19 +33,20 @@ export function getAdminSessionPolicy() {
 
 export const SESSION_TOUCH_INTERVAL_MS = 2 * 60 * 1000;
 
-export function buildSessionCookieOptions(kind: "admin" | "applicant") {
+export function buildSessionCookieOptions(kind: "admin" | "applicant", opts?: { persistent?: boolean }) {
   const name = kind === "admin" ? ADMIN_SESSION_COOKIE_NAME : APPLICANT_SESSION_COOKIE_NAME;
   const maxAge =
     kind === "admin"
       ? getAdminSessionPolicy().maxAgeSeconds
       : getApplicantSessionPolicy().maxAgeSeconds;
+  // Without "remember me" the cookie lives only until the browser closes; the server session limits still apply.
   return {
     name,
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
     sameSite: "lax" as const,
     path: "/",
-    maxAge,
+    ...(opts?.persistent === false ? {} : { maxAge }),
   };
 }
 

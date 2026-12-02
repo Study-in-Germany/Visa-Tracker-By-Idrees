@@ -24,6 +24,10 @@ export {
   approvalNotificationEmail,
   statusUpdateEmail,
   announcementEmail,
+  appointmentUpdateEmail,
+  resourceAnnouncementEmail,
+  adminLinkEmail,
+  adminNoticeEmail,
 } from "./email/templates";
 
 import { notifyApplicantStatusUpdate } from "./email/queue";

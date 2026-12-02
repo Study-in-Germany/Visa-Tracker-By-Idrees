@@ -2,6 +2,8 @@ import { NextRequest } from "next/server";
 import { randomBytes } from "node:crypto";
 import { requireApplicant } from "@/lib/auth/authorization";
 import { prisma } from "@/lib/db";
+import { isUniqueViolation } from "@/lib/identity/email";
+import { emailIdentityWhere } from "@/lib/identity/lookup";
 import { emailVerificationConfirmSchema } from "@/lib/validations";
 import { normalizeOtpEmail, verifyOtp } from "@/lib/otp";
 import { getRequestIp, getRequestUserAgent, logAuthEvent } from "@/lib/auth/audit-log";
@@ -57,10 +59,23 @@ export async function POST(req: NextRequest) {
   const previousEmail =
     existing.email && existing.emailVerifiedAt ? normalizeOtpEmail(existing.email) : null;
 
-  const updated = await prisma.applicant.update({
+  const owner = await prisma.applicant.findFirst({
+    where: { id: { not: auth.session.applicantId }, ...emailIdentityWhere(email) },
+    select: { id: true },
+  });
+  const taken = privateJson(
+    { code: "EMAIL_ALREADY_REGISTERED", error: "This email address is already registered to another entry." },
+    { status: 409 }
+  );
+  if (owner) return taken;
+
+  let updated;
+  try {
+    updated = await prisma.applicant.update({
     where: { id: auth.session.applicantId },
     data: {
       email,
+      emailKey: email,
       emailVerifiedAt: new Date(),
       unsubscribeToken: existing.unsubscribeToken ?? randomBytes(24).toString("hex"),
     },
@@ -71,6 +86,11 @@ export async function POST(req: NextRequest) {
       notifyStatusUpdates: true,
     },
   });
+  } catch (err) {
+    // UNIQUE emailKey: another entry claimed this address between the check above and this write.
+    if (isUniqueViolation(err, "emailKey")) return taken;
+    throw err;
+  }
 
   await logAuthEvent({
     eventType: "APPLICANT_EMAIL_VERIFIED",

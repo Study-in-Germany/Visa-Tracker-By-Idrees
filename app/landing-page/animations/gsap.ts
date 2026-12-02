@@ -3,13 +3,14 @@
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { Flip } from "gsap/Flip";
+import { ScrambleTextPlugin } from "gsap/ScrambleTextPlugin";
 
 let pluginsRegistered = false;
 
 export function ensureGsapPlugins() {
   if (typeof window === "undefined") return;
   if (!pluginsRegistered) {
-    gsap.registerPlugin(ScrollTrigger, Flip);
+    gsap.registerPlugin(ScrollTrigger, Flip, ScrambleTextPlugin);
     pluginsRegistered = true;
   }
 }

@@ -1,5 +1,6 @@
 import { createHmac, randomInt, timingSafeEqual } from "node:crypto";
 import { prisma } from "@/lib/db";
+import { normalizeEmail } from "@/lib/identity/email";
 
 export type OtpPurposeValue = "LOGIN" | "RECOVERY" | "EMAIL_VERIFY";
 
@@ -15,8 +16,9 @@ function getHmacKey(): Buffer {
   return createHmac("sha256", secret).update("otp-hmac-key:v1").digest();
 }
 
+/** Single source of truth lives in lib/identity/email.ts; kept as a named export for existing callers. */
 export function normalizeOtpEmail(email: string): string {
-  return email.trim().toLowerCase();
+  return normalizeEmail(email) ?? "";
 }
 
 export function generateSixDigitOtp(): string {
@@ -169,11 +171,13 @@ export async function verifyOtp(opts: {
       return { ok: false, reason: "EXPIRED" as const };
     }
 
-    if (record.attempts >= record.maxAttempts) {
-      await tx.emailOtp.updateMany({
-        where: { id: record.id, invalidatedAt: null },
-        data: { invalidatedAt: now },
-      });
+    // Claim one attempt atomically BEFORE comparing, so parallel guesses can never exceed maxAttempts.
+    const slot = await tx.emailOtp.updateMany({
+      where: { id: record.id, invalidatedAt: null, consumedAt: null, attempts: { lt: record.maxAttempts } },
+      data: { attempts: { increment: 1 } },
+    });
+    if (slot.count === 0) {
+      await tx.emailOtp.updateMany({ where: { id: record.id, invalidatedAt: null }, data: { invalidatedAt: now } });
       return { ok: false, reason: "TOO_MANY_ATTEMPTS" as const };
     }
 
@@ -185,16 +189,8 @@ export async function verifyOtp(opts: {
     });
 
     if (!match) {
-      const bumped = await tx.emailOtp.update({
-        where: { id: record.id },
-        data: { attempts: { increment: 1 } },
-        select: { attempts: true, maxAttempts: true },
-      });
-      if (bumped.attempts >= bumped.maxAttempts) {
-        await tx.emailOtp.updateMany({
-          where: { id: record.id, invalidatedAt: null },
-          data: { invalidatedAt: now },
-        });
+      if (record.attempts + 1 >= record.maxAttempts) {
+        await tx.emailOtp.updateMany({ where: { id: record.id, invalidatedAt: null }, data: { invalidatedAt: now } });
         return { ok: false, reason: "TOO_MANY_ATTEMPTS" as const };
       }
       return { ok: false, reason: "INVALID" as const };
@@ -207,7 +203,7 @@ export async function verifyOtp(opts: {
           consumedAt: null,
           invalidatedAt: null,
           expiresAt: { gt: now },
-          attempts: { lt: record.maxAttempts },
+          attempts: { lte: record.maxAttempts },
         },
         data: { consumedAt: now },
       });

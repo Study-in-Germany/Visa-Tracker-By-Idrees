@@ -90,3 +90,22 @@ export async function getTeamOwnerId(): Promise<string> {
   });
   return created.id;
 }
+
+/**
+ * A small, newest-first slice of the public marketplace for the landing page.
+ * Same visibility rule and card shape as GET /api/listings (APPROVED only, contact details never selected);
+ * only places offered are shown because requests ("looking for a room") have no photos to browse.
+ */
+export async function loadPublicListingPreview(limit = 10): Promise<{ items: ListingCardDto[]; total: number }> {
+  const where: Prisma.ListingWhereInput = { status: "APPROVED", kind: "OFFERING" };
+  try {
+    const [total, rows] = await Promise.all([
+      prisma.listing.count({ where }),
+      prisma.listing.findMany({ where, orderBy: { createdAt: "desc" }, take: limit, select: listingCardSelect }),
+    ]);
+    return { items: rows.map(toCard), total };
+  } catch (e) {
+    console.error("Could not load the listing preview:", e);
+    return { items: [], total: 0 };
+  }
+}

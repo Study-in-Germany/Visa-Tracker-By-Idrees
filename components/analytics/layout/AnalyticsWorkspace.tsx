@@ -1,7 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import PageHeader from "@/components/ui/PageHeader";
+import { useSetHeaderActions } from "@/components/PageTitle";
+import {
+  TrackerDesktopFilterTrigger,
+  TrackerMobileFilterTrigger,
+} from "@/components/tracker/TrackerFilterTrigger";
 import Icon from "@/components/ui/Icon";
 import { ErrorState } from "@/components/ui/States";
 import { useAnalyticsFilters } from "@/hooks/useAnalyticsFilters";
@@ -23,9 +28,10 @@ import { AnalyticsDashboardSkeleton } from "@/components/analytics/shared/Analyt
 import AnalyticsDetailsDrawer from "@/components/analytics/shared/AnalyticsDetailsDrawer";
 import AnalyticsEmptyState from "@/components/analytics/shared/AnalyticsEmptyState";
 import AnalyticsKpiGrid from "@/components/analytics/summary/AnalyticsKpiGrid";
+import AnalyticsFilterDrawer from "./AnalyticsFilterDrawer";
+import AnalyticsFilterSheet from "./AnalyticsFilterSheet";
 import { AnalyticsCol, AnalyticsRow } from "./AnalyticsGrid";
 import AnalyticsSection from "./AnalyticsSection";
-import AnalyticsToolbar from "./AnalyticsToolbar";
 
 export default function AnalyticsWorkspace({
   fixtureData,
@@ -45,8 +51,6 @@ export default function AnalyticsWorkspace({
     reload,
     filters,
     activeFilterCount,
-    setPeriod,
-    setConsulate,
     applyFilters,
     resetFilters,
     toggleConsulateFilter,
@@ -61,6 +65,35 @@ export default function AnalyticsWorkspace({
   });
 
   const [methodologyOpen, setMethodologyOpen] = useState(false);
+  const [desktopDrawerOpen, setDesktopDrawerOpen] = useState(false);
+  const [mobileSheetOpen, setMobileSheetOpen] = useState(false);
+  const desktopTriggerRef = useRef<HTMLButtonElement>(null);
+  const mobileTriggerRef = useRef<HTMLButtonElement>(null);
+
+  const headerActions = useMemo(
+    () => ({
+      desktop: (
+        <TrackerDesktopFilterTrigger
+          ref={desktopTriggerRef}
+          activeCount={activeFilterCount}
+          open={desktopDrawerOpen}
+          controlsId="analytics-filter-drawer"
+          onClick={() => setDesktopDrawerOpen((o) => !o)}
+        />
+      ),
+      mobile: (
+        <TrackerMobileFilterTrigger
+          ref={mobileTriggerRef}
+          activeCount={activeFilterCount}
+          open={mobileSheetOpen}
+          onClick={() => setMobileSheetOpen(true)}
+        />
+      ),
+    }),
+    [activeFilterCount, desktopDrawerOpen, mobileSheetOpen]
+  );
+
+  useSetHeaderActions(skipPageTitle ? null : headerActions);
 
   const isInitialLoad = loading && !data;
   const activeIntel = data ? data.intelligence.embassies[activeIntelEmbassy] : null;
@@ -71,21 +104,7 @@ export default function AnalyticsWorkspace({
       data-testid="analytics-workspace"
       className="mx-auto w-full max-w-[1480px] space-y-5 pb-16 md:pb-6"
     >
-      {!skipPageTitle && <PageHeader title="Analytics" />}
-
-      <AnalyticsToolbar
-        filters={filters}
-        activeFilterCount={activeFilterCount}
-        onPeriodChange={setPeriod}
-        onConsulateChange={setConsulate}
-        onApplyAll={applyFilters}
-        onResetAll={resetFilters}
-        universityOptions={data?.facets.universities ?? []}
-        intakeOptions={data?.facets.intakes ?? []}
-        asOfDate={data?.asOfDate}
-        totalFiltered={data?.summary.total}
-        loading={loading}
-      />
+      {!skipPageTitle && <PageHeader title="Analytics" count={data?.summary.total} />}
 
       {error && !data ? (
         <div className="rounded-xl border border-line bg-card p-6">
@@ -259,7 +278,7 @@ export default function AnalyticsWorkspace({
                 Data governance &amp; forecasting methodology
               </p>
               <p className="text-[11px] leading-snug">
-                Community-reported tracker and historical timelines ({data.intelligence.datasetSummary.combinedDeduplicatedCount.toLocaleString("en-US")} deduplicated journeys). Not official German Embassy guidance.
+                As of {formatDisplayDate(data.asOfDate)} · Community-reported tracker and historical timelines ({data.intelligence.datasetSummary.combinedDeduplicatedCount.toLocaleString("en-US")} deduplicated journeys). Not official German Embassy guidance.
               </p>
             </div>
             <button
@@ -318,6 +337,30 @@ export default function AnalyticsWorkspace({
           </AnalyticsDetailsDrawer>
         </div>
       ) : null}
+
+      <AnalyticsFilterDrawer
+        open={desktopDrawerOpen}
+        onClose={() => setDesktopDrawerOpen(false)}
+        triggerRef={desktopTriggerRef}
+        values={filters}
+        universityOptions={data?.facets.universities ?? []}
+        intakeOptions={data?.facets.intakes ?? []}
+        asOfDate={data?.asOfDate}
+        totalFiltered={data?.summary.total}
+        onApply={applyFilters}
+      />
+
+      <AnalyticsFilterSheet
+        open={mobileSheetOpen}
+        onClose={() => setMobileSheetOpen(false)}
+        triggerRef={mobileTriggerRef}
+        values={filters}
+        universityOptions={data?.facets.universities ?? []}
+        intakeOptions={data?.facets.intakes ?? []}
+        asOfDate={data?.asOfDate}
+        totalFiltered={data?.summary.total}
+        onApply={applyFilters}
+      />
     </div>
   );
 }

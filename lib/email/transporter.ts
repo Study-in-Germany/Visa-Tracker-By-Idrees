@@ -18,7 +18,7 @@ function resolveSmtpConfig(): SmtpConfig | null {
   const host = (process.env.SMTP_HOST || "smtp.gmail.com").trim();
   const port = Number(process.env.SMTP_PORT || "587") || 587;
   const secure = process.env.SMTP_SECURE ? process.env.SMTP_SECURE === "true" : port === 465;
-  const from = (process.env.SMTP_FROM || process.env.EMAIL_FROM || `"Visa Tracker" <${user}>`).trim();
+  const from = (process.env.SMTP_FROM || process.env.EMAIL_FROM || `"Visa Tracker by Idrees" <${user}>`).trim();
 
   return { host, port, secure, user, pass, from };
 }
@@ -33,7 +33,7 @@ export function isSmtpConfigured(): boolean {
 }
 
 export function getSenderAddress(): string {
-  return resolveSmtpConfig()?.from || `"Visa Tracker" <noreply@visatracker.local>`;
+  return resolveSmtpConfig()?.from || `"Visa Tracker by Idrees" <noreply@visatracker.local>`;
 }
 
 export function getTransporter(): Transporter<SMTPTransport.SentMessageInfo> | null {
@@ -99,7 +99,9 @@ export async function sendMailWithRetry(msg: {
   subject: string;
   html: string;
   text: string;
-}): Promise<{ messageId: string }> {
+  /** Where a reply should go (e.g. the visitor who wrote in). Must already be a validated single address. */
+  replyTo?: string;
+}): Promise<{ messageId: string; accepted: string[]; rejected: string[]; response: string }> {
   const transporter = getTransporter();
   if (!transporter) {
     throw new Error("SMTP credentials are not configured.");
@@ -116,8 +118,14 @@ export async function sendMailWithRetry(msg: {
         subject: msg.subject,
         html: msg.html,
         text: msg.text,
+        ...(msg.replyTo ? { replyTo: msg.replyTo } : {}),
       });
-      return { messageId: info.messageId || "" };
+      return {
+        messageId: info.messageId || "",
+        accepted: (info.accepted || []).map(String),
+        rejected: (info.rejected || []).map(String),
+        response: typeof info.response === "string" ? info.response.slice(0, 120) : "",
+      };
     } catch (err) {
       if (attempt < delays.length && isRetryableSmtpError(err)) {
         await new Promise((r) => setTimeout(r, delays[attempt]));

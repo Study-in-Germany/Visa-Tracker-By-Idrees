@@ -31,7 +31,7 @@ export default function Splash() {
 
   if (phase === "gone") return null;
   return (
-    <div className={`fixed inset-0 z-[100] grid place-items-center bg-paper transition-opacity duration-200 ${phase === "fade" ? "opacity-0" : "opacity-100"}`} role="status" aria-label="Loading Visa Tracker">
+    <div className={`fixed inset-0 z-critical grid place-items-center bg-paper transition-opacity duration-200 ${phase === "fade" ? "opacity-0" : "opacity-100"}`} role="status" aria-label="Loading Visa Tracker">
       <div className="flex flex-col items-center gap-3">
         <LogoMark size={52} className="animate-[splash-pop_0.35s_ease-out]" />
         <div className="text-center">

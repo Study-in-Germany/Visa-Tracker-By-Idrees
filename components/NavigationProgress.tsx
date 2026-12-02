@@ -57,7 +57,7 @@ export default function NavigationProgress() {
     <div
       role="progressbar"
       aria-label="Navigating"
-      className="pointer-events-none fixed inset-x-0 top-0 z-[100] h-0.5 overflow-hidden bg-neutral-200/70 dark:bg-neutral-800"
+      className="pointer-events-none fixed inset-x-0 top-0 z-critical h-0.5 overflow-hidden bg-neutral-200/70 dark:bg-neutral-800"
     >
       <div className="h-full w-1/2 animate-[splash-bar_0.9s_ease-in-out_infinite] bg-blue-600" />
     </div>
