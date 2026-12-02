@@ -71,7 +71,7 @@ export default function StatCard({
     </span>
   );
 
-  const cls = `block h-full rounded-xl border border-line bg-card p-3 transition-colors ${
+  const cls = `block rounded-xl border border-line bg-card p-3 transition-colors ${
     wide ? "min-h-[64px]" : "min-h-[78px]"
   } ${href ? "hover:border-line-strong hover:bg-[rgb(var(--hover)/0.6)]" : ""}`;
 
