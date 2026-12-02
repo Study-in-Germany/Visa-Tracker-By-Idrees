@@ -8,7 +8,7 @@ This repository enforces strict separation between statistical/database logic an
 2. **Backend updates must not trigger unrequested UI redesigns.** Forecasting or aggregation changes must flow through `lib/analytics/adapters.ts` and `lib/analytics/types.ts`.
 3. **Forecasting calculations must remain outside presentation components.** Presentational components must never run simulations, compute queue velocities, or query Prisma/databases directly.
 4. **New data should enter existing components through typed contracts.** Never pass raw Prisma rows or bespoke ad-hoc metrics straight into visual components.
-5. **Do not duplicate existing dashboard sections.** Overview must contain exactly one `"The queue right now"` (`QueueOverview`) and one `"How long each step takes"` (`VisaStageDurationTimeline`) section.
+5. **Do not duplicate existing dashboard sections.** Overview must contain exactly one `"The queue right now"` (`QueueOverview`) and one `"How long each step takes"` (`VisaProcessingItinerary`) section.
 6. **Do not redesign outer statistics cards without explicit authorization.** `StatCard` dimensions, borders, radii, backgrounds, and typography hierarchy are locked.
 7. **Do not expose technical diagnostics in the default applicant interface.** Keep `P10`/`P25`/`P50`/`P75`/`P90`, `Monte Carlo`, `Kaplan–Meier`, `effective sample size`, and model version identifiers inside progressive disclosure (`ForecastDetailsDrawer`, `QueueDetails`, or `/analytics`).
 8. **Do not introduce unnecessary text or nested cards.** Keep primary views concise, typography-led, and plain-language for ordinary visa applicants, preserving the pure white light theme and neutral black/charcoal dark theme in `app/globals.css`.
@@ -26,7 +26,7 @@ This repository enforces strict separation between statistical/database logic an
 - Sidebar account switcher: `@/components/sidebar/SidebarAccountTrigger` (`SidebarAccountPopover`, `ApplicantIdentity`, `ApplicantStatusChip`, `CopyTrackingId`)
 - WhatsApp resources & direct support: `@/lib/whatsapp` (`whatsappSupport`, `whatsappSupportUrl`, `WHATSAPP_CHANNELS`, `WHATSAPP_COMMUNITIES`), `@/components/whatsapp/WhatsAppBrandIcon`, `@/components/whatsapp/WhatsAppSupportButton`, `@/components/whatsapp/SidebarSupportLink`, `@/components/whatsapp/FloatingWhatsAppButton`, `@/components/resources/WhatsAppResourceCard`
 - Status chip & badge: `@/components/ui/StatusChip`, `@/components/StatusBadge`
-- Stage duration timeline: `@/components/visa/VisaStageDurationTimeline`
+- Stage duration timeline (Overview): `@/components/visa/processing/VisaProcessingItinerary`; legacy `@/components/visa/VisaStageDurationTimeline` is kept only for visual fixtures
 - Statistics card & miniature charts: `@/components/ui/StatCard`, `@/components/data-display/Sparkline`, `@/components/data-display/MiniBarChart`, `@/components/data-display/ConfidenceBars`
 - Presentation contracts, formatters & adapters: `@/lib/analytics/types`, `@/lib/analytics/formatters`, `@/lib/analytics/adapters`
 - Server-only canonical data loader: `@/lib/analytics/service` (must NEVER be imported in `components/visa/**`, `components/timeline/**`, `components/data-display/**`, or `components/ui/**`)

@@ -42,7 +42,10 @@ test("Presentational component directories never import database or server-only 
 test("Overview renders exactly one QueueOverview and zero legacy QueueFrontier/QueueProgress imports", () => {
   const home = fs.readFileSync(path.join(ROOT, "app/overview/page.tsx"), "utf8");
   assert.equal(home.includes("QueueOverview"), true);
-  assert.equal(home.includes("VisaStageDurationTimeline"), true);
+  // "How long each step takes" is rendered by the itinerary component; it must appear exactly once.
+  assert.equal(home.match(/<VisaProcessingItinerary\b/g)?.length, 1);
+  assert.equal(home.match(/<QueueOverview\b/g)?.length, 1);
+  assert.equal(home.includes("<VisaStageDurationTimeline"), false);
   assert.equal(/\bQueueFrontier\b/.test(home), false);
   assert.equal(/\bQueueProgress\b/.test(home), false);
 });
