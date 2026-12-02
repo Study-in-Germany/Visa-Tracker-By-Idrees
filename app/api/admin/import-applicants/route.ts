@@ -1,10 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
-import { getSession } from "@/lib/auth";
+import { requireAdmin } from "@/lib/auth/authorization";
 import { parseCSV } from "@/lib/csv";
 import { parseCalendarDay } from "@/lib/period";
 import { generateAccessCode } from "@/lib/ids";
 import { createApplicantWithTrackingId } from "@/lib/create-applicant";
+import { EmailAlreadyRegisteredError, isPlausibleEmail } from "@/lib/identity/email";
 import { CONSULATES, VISA_STATUS_LABELS, VISA_STATUS_ORDER, GENDER_LABELS } from "@/lib/constants";
 
 const DATE_COLUMNS: Record<string, string> = {
@@ -69,10 +70,8 @@ function parseBool(value: string | undefined, fallback: boolean): boolean {
 }
 
 export async function POST(req: NextRequest) {
-  const session = await getSession();
-  if (!session) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const auth = await requireAdmin();
+  if (!auth.ok) return auth.response;
 
   const formData = await req.formData().catch(function () {
     return null;
@@ -106,9 +105,15 @@ export async function POST(req: NextRequest) {
       continue;
     }
 
+    const email = (row["Email"] || "").trim();
+    if (email && !isPlausibleEmail(email)) {
+      results.push({ row: i + 2, status: "skipped", reason: "Invalid email address" });
+      continue;
+    }
+
     const consulate = matchConsulate(row["Consulate"]);
     const accessCode = generateAccessCode();
-    const accessCodeHash = await bcrypt.hash(accessCode, 10);
+    const accessCodeHash = await bcrypt.hash(accessCode, 12);
 
     const dateFields: Record<string, Date | null> = {};
     for (const csvCol of Object.keys(DATE_COLUMNS)) {
@@ -120,7 +125,7 @@ export async function POST(req: NextRequest) {
       const created = await createApplicantWithTrackingId({
         accessCodeHash: accessCodeHash,
         name: name,
-        email: row["Email"] || null,
+        email: email,
         gender: (matchGender(row["Gender"]) as any) || null,
         city: row["City"] || null,
         province: row["Province"] || null,
@@ -153,8 +158,12 @@ export async function POST(req: NextRequest) {
         },
       });
       results.push({ row: i + 2, status: "created", publicId: created.publicId });
-    } catch {
-      results.push({ row: i + 2, status: "skipped", reason: "Database error" });
+    } catch (err) {
+      results.push({
+        row: i + 2,
+        status: "skipped",
+        reason: err instanceof EmailAlreadyRegisteredError ? "Email already registered" : "Database error",
+      });
     }
   }
 

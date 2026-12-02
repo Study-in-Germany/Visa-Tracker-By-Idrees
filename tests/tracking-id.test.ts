@@ -8,6 +8,7 @@ import { Prisma } from "@prisma/client";
 import bcrypt from "bcryptjs";
 import { NextRequest } from "next/server";
 import { requestAsyncStorage } from "next/dist/client/components/request-async-storage.external";
+import { staticGenerationAsyncStorage } from "next/dist/client/components/static-generation-async-storage.external";
 import { RequestAsyncStorageWrapper } from "next/dist/server/async-storage/request-async-storage-wrapper";
 
 const testDatabaseUrl = process.env.TEST_DATABASE_URL;
@@ -20,6 +21,10 @@ describe("tracking ID allocation (PostgreSQL)", { skip: !testDatabaseUrl }, () =
   let submit: typeof import("../app/api/applicants/route").POST;
   let importApplicants: typeof import("../app/api/admin/import-applicants/route").POST;
   let adminCookie: string;
+
+  // revalidatePath() needs a Next request context; provide the minimum it checks for.
+  const withNextContext = <T>(fn: () => Promise<T>) =>
+    staticGenerationAsyncStorage.run({ incrementalCache: { revalidateTag: async () => {} }, urlPathname: "/", isStaticGeneration: false } as never, fn);
 
   const inAdminRequest = <T>(callback: () => T) => RequestAsyncStorageWrapper.wrap(requestAsyncStorage, {
     req: new NextRequest("http://localhost", { headers: { cookie: adminCookie } }),
@@ -40,13 +45,23 @@ describe("tracking ID allocation (PostgreSQL)", { skip: !testDatabaseUrl }, () =
     submit = (await import("../app/api/applicants/route")).POST;
     importApplicants = (await import("../app/api/admin/import-applicants/route")).POST;
     process.env.AUTH_SECRET = "tracking-id-tests-only-secret";
-    const auth = await import("../lib/auth");
-    adminCookie = `${auth.SESSION_COOKIE_NAME}=${await auth.createSessionToken("tracking-id-admin@example.test")}`;
   });
   beforeEach(async () => {
     await raw.applicant.deleteMany();
     await raw.adminUser.deleteMany();
-    await raw.adminUser.create({ data: { email: "tracking-id-admin@example.test", passwordHash: "test-hash" } });
+    const admin = await raw.adminUser.create({
+      data: {
+        email: "tracking-id-admin@example.test",
+        emailVerifiedAt: new Date(),
+        passwordHash: "test-hash",
+      },
+    });
+    const auth = await import("../lib/auth");
+    const createdSess = await auth.createAdminSession({
+      adminUserId: admin.id,
+      authMethod: "password",
+    });
+    adminCookie = `${auth.ADMIN_SESSION_COOKIE_NAME}=${createdSess.rawToken}`;
   });
   after(async () => {
     if (db) {
@@ -76,7 +91,7 @@ describe("tracking ID allocation (PostgreSQL)", { skip: !testDatabaseUrl }, () =
         publicId: `PK-ISB-${10005 + i}`,
       })),
     });
-    const response = await submit(new NextRequest("http://localhost/api/applicants", {
+    const response = await withNextContext(() => submit(new NextRequest("http://localhost/api/applicants", {
       method: "POST",
       body: JSON.stringify({
         name: "Anonymous",
@@ -85,11 +100,11 @@ describe("tracking ID allocation (PostgreSQL)", { skip: !testDatabaseUrl }, () =
         waitingListDate: "2026-05-11",
         isAnonymous: true,
       }),
-    }));
+    })));
     assert.equal(response.status, 201);
     const result = await response.json();
     assert.equal(result.publicId, "PK-ISB-10015");
-    assert.equal(result.applicant.approval, "PENDING_REVIEW");
+    assert.equal(result.applicant.approval, "APPROVED");
     assert.equal(result.applicant.isAnonymous, true);
     assert.equal("accessCodeHash" in result.applicant, false);
     const saved = await db.applicant.findUniqueOrThrow({

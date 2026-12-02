@@ -1,3 +1,4 @@
+import { limitOr429 } from "@/lib/rate-limit";
 import { NextRequest, NextResponse } from "next/server";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
@@ -105,6 +106,10 @@ export async function POST(req: NextRequest) {
   if (actor.role === "guest") return unauthorized();
   // Admins post on behalf of the team; applicants post as themselves.
   const ownerId = actor.role === "admin" ? await getTeamOwnerId() : actor.applicantId;
+  if (actor.role !== "admin") {
+    const limited = await limitOr429(`listing-create:${ownerId}`, 20, 3600_000, "You're posting too quickly. Please try again later.");
+    if (limited) return limited;
+  }
 
   const body = await req.json().catch(() => null);
   const parsed = listingSchema.safeParse(body);

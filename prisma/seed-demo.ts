@@ -9,6 +9,13 @@ if (process.env.NODE_ENV === "production") {
   process.exit(1);
 }
 
+// Refuse to write demo credentials into a remote (possibly production) database by accident.
+const dbHost = (() => { try { return new URL(process.env.DATABASE_URL ?? "").hostname; } catch { return ""; } })();
+if (!["localhost", "127.0.0.1", "::1", ""].includes(dbHost) && process.env.ALLOW_REMOTE_DEMO_SEED !== "1") {
+  console.error(`seed:demo refused: DATABASE_URL points at a remote host. Set ALLOW_REMOTE_DEMO_SEED=1 only for a throwaway database.`);
+  process.exit(1);
+}
+
 const prisma = new PrismaClient();
 const day = (s: string) => new Date(`${s}T00:00:00Z`);
 

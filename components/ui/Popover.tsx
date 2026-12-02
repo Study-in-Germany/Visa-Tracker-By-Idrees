@@ -76,32 +76,51 @@ export default function Popover({
 
   useEffect(() => {
     if (!open) return;
+    // Escape is handled in the capture phase and stopped there, so a parent dialog's own Escape listener
+    // never sees it: the first Escape closes only this popover.
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         e.stopPropagation();
+        e.preventDefault();
         onClose();
         anchorRef.current?.focus();
       }
     };
+    // An outside press closes only this popover. The click that follows the press is swallowed so it cannot
+    // reach a dialog backdrop (which would close the dialog too).
     const onDown = (e: MouseEvent | TouchEvent) => {
       const t = e.target as Node;
       if (panelRef.current?.contains(t) || anchorRef.current?.contains(t)) return;
+      const swallow = (ev: Event) => {
+        if (anchorRef.current?.contains(ev.target as Node)) return cleanup();
+        ev.stopPropagation();
+        ev.preventDefault();
+        cleanup();
+      };
+      const cleanup = () => {
+        document.removeEventListener("click", swallow, true);
+        clearTimeout(timer);
+      };
+      const timer = window.setTimeout(cleanup, 500);
+      document.addEventListener("click", swallow, true);
       onClose();
     };
     const onMove = () => place();
-    document.addEventListener("keydown", onKey);
+    document.addEventListener("keydown", onKey, true);
     document.addEventListener("mousedown", onDown);
     document.addEventListener("touchstart", onDown);
     window.addEventListener("resize", onMove);
     window.addEventListener("scroll", onMove, true);
+    // Restore whatever lock a parent dialog already set instead of clearing it.
+    const prevOverflow = document.body.style.overflow;
     if (allowSheet && window.innerWidth < 640) document.body.style.overflow = "hidden";
     return () => {
-      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("keydown", onKey, true);
       document.removeEventListener("mousedown", onDown);
       document.removeEventListener("touchstart", onDown);
       window.removeEventListener("resize", onMove);
       window.removeEventListener("scroll", onMove, true);
-      document.body.style.overflow = "";
+      document.body.style.overflow = prevOverflow;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
@@ -110,13 +129,14 @@ export default function Popover({
 
   return createPortal(
     <>
-      {sheet && <div className="fixed inset-0 z-[70] bg-ink-900/40" aria-hidden="true" />}
+      {sheet && <div className="fixed inset-0 z-popover bg-ink-900/40" aria-hidden="true" />}
       <div
         ref={panelRef}
         role="dialog"
         aria-label={title}
+        data-popover-dialog="true"
         style={sheet || !pos ? undefined : { position: "fixed", top: pos.top, left: pos.left, width: pos.width, maxHeight: pos.maxHeight }}
-        className={`z-[80] overflow-auto border border-line bg-paper-raised shadow-[0_12px_32px_-8px_rgba(35,47,39,0.25)] ${
+        className={`z-popover overflow-auto border border-line bg-paper-raised shadow-lg ${
           sheet
             ? "fixed inset-x-0 bottom-0 max-h-[85vh] rounded-t-2xl pb-[env(safe-area-inset-bottom)]"
             : "rounded-xl"

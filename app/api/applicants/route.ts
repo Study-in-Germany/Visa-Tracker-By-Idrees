@@ -1,13 +1,20 @@
 import { NextRequest, NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/db";
 import { submitApplicantSchema } from "@/lib/validations";
 import { getSession } from "@/lib/auth";
-import { generateAccessCode } from "@/lib/ids";
-import { createApplicantWithTrackingId } from "@/lib/create-applicant";
+import { deriveInitialVisaStatus, generateAccessCode } from "@/lib/ids";
+import { createApplicantWithTrackingId, SubmissionReplayError } from "@/lib/create-applicant";
+import { EmailAlreadyRegisteredError } from "@/lib/identity/email";
 import bcrypt from "bcryptjs";
 import { waitingListWhere } from "@/lib/period";
 import { TEAM_PUBLIC_ID } from "@/lib/listings";
 import { VISA_STATUS_LABELS, CONSULATES } from "@/lib/constants";
+import { notifyApplicantSubmission } from "@/lib/email";
+import { limitOr429, rateLimit, tooManyRequests } from "@/lib/rate-limit";
+import { getClientIp } from "@/lib/security/client-ip";
+import { logger } from "@/lib/logger";
+import { invalidateForecastCache } from "@/lib/forecasting/forecast-service";
 
 const DATE_FIELDS = ["waitingListDate", "submissionInviteDate", "documentSubmissionDate", "correctionRequestDate", "correctionSubmittedDate", "appointmentDate", "interviewDate", "decisionDate"] as const;
 
@@ -27,16 +34,20 @@ const SORTABLE = new Set(["publicId", "university", "intake", "consulate", "wait
 
 // GET /api/applicants — public dashboard data (approved only, unless admin)
 export async function GET(req: NextRequest) {
+  // Public, DB-backed search: generous per-instance throttle to blunt scraping / scan abuse.
+  if (!rateLimit(`applicants-list:${getClientIp(req)}`, 120, 60_000)) {
+    return tooManyRequests("Too many requests. Please slow down.", 60);
+  }
   const session = await getSession();
   const { searchParams } = new URL(req.url);
 
-  const university = searchParams.get("university") || undefined;
+  const university = searchParams.get("university")?.trim().slice(0, 120) || undefined;
   const visaStatus = searchParams.get("visaStatus") || undefined;
   const consulate = searchParams.get("consulate") || undefined;
   const intake = searchParams.get("intake")?.trim().slice(0, 40) || undefined; // "Winter", "Summer 2026", …
-  const q = searchParams.get("q") || undefined;
+  const q = searchParams.get("q")?.trim().slice(0, 100) || undefined;
   const approvalParam = searchParams.get("approval") || undefined;
-  const month = searchParams.get("month") || undefined; // format: YYYY-MM, filters by waiting-list join month
+  const month = searchParams.get("month")?.slice(0, 7) || undefined; // format: YYYY-MM, filters by waiting-list join month
   const from = searchParams.get("from");
   const to = searchParams.get("to");
   const page = Math.max(1, parseInt(searchParams.get("page") || "", 10) || 0);
@@ -98,30 +109,30 @@ export async function GET(req: NextRequest) {
   const [total, applicants] = await Promise.all([
     prisma.applicant.count({ where }),
     prisma.applicant.findMany({
-    where,
-    orderBy,
-    ...(page ? { skip: (page - 1) * pageSize, take: pageSize } : {}),
-    select: {
-      id: true,
-      publicId: true,
-      name: true,
-      university: true,
-      program: true,
-      intake: true,
-      consulate: true,
-      waitingListDate: true,
-      submissionInviteDate: true,
-      documentSubmissionDate: true,
-      correctionRequestDate: true,
-      correctionSubmittedDate: true,
-      appointmentDate: true,
-      interviewDate: true,
-      decisionDate: true,
-      visaStatus: true,
-      approval: true,
-      isAnonymous: true,
-      createdAt: true,
-    },
+      where,
+      orderBy,
+      ...(page ? { skip: (page - 1) * pageSize, take: pageSize } : {}),
+      select: {
+        id: true,
+        publicId: true,
+        name: true,
+        university: true,
+        program: true,
+        intake: true,
+        consulate: true,
+        waitingListDate: true,
+        submissionInviteDate: true,
+        documentSubmissionDate: true,
+        correctionRequestDate: true,
+        correctionSubmittedDate: true,
+        appointmentDate: true,
+        interviewDate: true,
+        decisionDate: true,
+        visaStatus: true,
+        approval: true,
+        isAnonymous: true,
+        createdAt: true,
+      },
     }),
   ]);
 
@@ -140,10 +151,39 @@ export async function GET(req: NextRequest) {
   });
 }
 
-// POST /api/applicants — student self-submission (goes to PENDING_REVIEW)
+// POST /api/applicants — student self-submission. Valid entries are active immediately (approval=APPROVED);
+// admins keep moderation control (edit, suspend via REJECTED, delete).
 // Returns the new public tracking ID + a private access code (shown once)
 // so the applicant can log in later to manage their own entry.
+//
+// Duplicate safety is enforced by the database (UNIQUE emailKey, UNIQUE submissionKey) inside
+// createApplicantWithTrackingId, not by checks here, so concurrent requests and multiple instances are safe.
+const IDEMPOTENCY_KEY = /^[A-Za-z0-9_-]{16,80}$/;
+
+function replayResponse(entry: { id: string; publicId: string; email: string | null }) {
+  return NextResponse.json(
+    {
+      id: entry.id,
+      publicId: entry.publicId,
+      duplicate: true,
+      emailConfirmationSent: false,
+      message: entry.email
+        ? "Your entry was already recorded. Sign in with the one-time code sent to your email to open it."
+        : "Your entry was already recorded under this Tracking ID.",
+    },
+    { status: 200, headers: { "Cache-Control": "private, no-store" } }
+  );
+}
+
 export async function POST(req: NextRequest) {
+  const ip = getClientIp(req);
+  const rawKey = req.headers.get("idempotency-key")?.trim() ?? "";
+  const submissionKey = IDEMPOTENCY_KEY.test(rawKey) ? rawKey : null;
+
+  // Shared across instances (Postgres-backed) so a burst can't be spread over serverless workers.
+  const limited = await limitOr429(`submit-applicant-ip:${ip}`, 10, 10 * 60_000, "Too many submissions from your network. Please wait a few minutes.");
+  if (limited) return limited;
+
   const body = await req.json().catch(() => null);
   if (!body) return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
 
@@ -153,50 +193,94 @@ export async function POST(req: NextRequest) {
   }
   const data = parsed.data;
 
+  // Retry of a submission that already succeeded (lost response, double tap, second tab): same entry, no secrets.
+  if (submissionKey) {
+    const prior = await prisma.applicant.findUnique({ where: { submissionKey }, select: { id: true, publicId: true, email: true } });
+    if (prior) return replayResponse(prior);
+  }
+
+  const initialStatus = deriveInitialVisaStatus(data);
   const accessCode = generateAccessCode();
-  const accessCodeHash = await bcrypt.hash(accessCode, 10);
+  const accessCodeHash = await bcrypt.hash(accessCode, 12);
 
   let applicant;
   try {
     applicant = await createApplicantWithTrackingId({
-    accessCodeHash,
-    name: data.name,
-    email: data.email || null,
-    gender: (data.gender as any) || null,
-    city: data.city || null,
-    province: data.province || null,
-    university: data.university || null,
-    program: data.program || null,
-    intake: data.intake || null,
-    visaType: data.visaType || null,
-    consulate: data.consulate,
-    waitingListCategory: data.waitingListCategory || null,
-    sourceOfInformation: data.sourceOfInformation || null,
-    additionalDocuments: data.additionalDocuments || null,
-    waitingListDate: data.waitingListDate ? new Date(data.waitingListDate) : null,
-    submissionInviteDate: data.submissionInviteDate ? new Date(data.submissionInviteDate) : null,
-    documentSubmissionDate: data.documentSubmissionDate ? new Date(data.documentSubmissionDate) : null,
-    correctionRequestDate: data.correctionRequestDate ? new Date(data.correctionRequestDate) : null,
-    appointmentDate: data.appointmentDate ? new Date(data.appointmentDate) : null,
-    interviewDate: data.interviewDate ? new Date(data.interviewDate) : null,
-    decisionDate: data.decisionDate ? new Date(data.decisionDate) : null,
-    isAnonymous: data.isAnonymous ?? false,
-    approval: "PENDING_REVIEW",
-    visaStatus: "WAITING_LIST",
-    history: {
-      create: [{ visaStatus: "WAITING_LIST", note: "Entry submitted by applicant" }],
-    },
+      accessCodeHash,
+      name: data.name,
+      email: data.email || null,
+      submissionKey,
+      gender: (data.gender as any) || null,
+      city: data.city || null,
+      province: data.province || null,
+      university: data.university || null,
+      program: data.program || null,
+      intake: data.intake || null,
+      visaType: data.visaType || null,
+      consulate: data.consulate,
+      waitingListCategory: data.waitingListCategory || null,
+      sourceOfInformation: data.sourceOfInformation || null,
+      additionalDocuments: data.additionalDocuments || null,
+      waitingListDate: data.waitingListDate ? new Date(data.waitingListDate) : null,
+      submissionInviteDate: data.submissionInviteDate ? new Date(data.submissionInviteDate) : null,
+      documentSubmissionDate: data.documentSubmissionDate ? new Date(data.documentSubmissionDate) : null,
+      correctionRequestDate: data.correctionRequestDate ? new Date(data.correctionRequestDate) : null,
+      correctionSubmittedDate: data.correctionSubmittedDate ? new Date(data.correctionSubmittedDate) : null,
+      appointmentDate: data.appointmentDate ? new Date(data.appointmentDate) : null,
+      interviewDate: data.interviewDate ? new Date(data.interviewDate) : null,
+      decisionDate: data.decisionDate ? new Date(data.decisionDate) : null,
+      isAnonymous: data.isAnonymous ?? false,
+      approval: "APPROVED",
+      visaStatus: initialStatus,
+      history: {
+        create: [{ visaStatus: initialStatus, note: "Entry submitted by applicant" }],
+      },
     });
   } catch (err) {
-    console.error("Submit failed:", err);
+    // A parallel twin of this very request may have won (the loser can trip either unique index first).
+    if ((err instanceof SubmissionReplayError || err instanceof EmailAlreadyRegisteredError) && submissionKey) {
+      const prior = await prisma.applicant.findUnique({ where: { submissionKey }, select: { id: true, publicId: true, email: true } });
+      if (prior) return replayResponse(prior);
+    }
+    if (err instanceof EmailAlreadyRegisteredError) {
+      // Deliberately reveals nothing about the existing entry (no Tracking ID, name, embassy or university).
+      return NextResponse.json(
+        {
+          code: "EMAIL_ALREADY_REGISTERED",
+          error: "This email address is already registered. Sign in with a one-time code sent to it to open your existing entry instead of submitting again.",
+        },
+        { status: 409, headers: { "Cache-Control": "private, no-store" } }
+      );
+    }
+    logger.error("applicant.submit_failed", err);
     return NextResponse.json({ error: "We could not save your entry right now. Please try again in a moment." }, { status: 500 });
   }
 
+  let emailConfirmationSent = false;
+  if (applicant.email) {
+    const res = await notifyApplicantSubmission({
+      id: applicant.id,
+      publicId: applicant.publicId,
+      name: applicant.name,
+      email: applicant.email,
+      consulate: applicant.consulate,
+    });
+    emailConfirmationSent = res.delivered;
+  }
+
+  invalidateForecastCache();
+  revalidatePath("/admin");
+  revalidatePath("/admin/applicants");
+  revalidatePath("/tracker");
+  revalidatePath("/overview");
+
   return NextResponse.json(
     {
-      applicant: (({ accessCodeHash: _hash, ...safe }) => safe)(applicant),
+      id: applicant.id,
+      applicant: (({ accessCodeHash: _hash, unsubscribeToken: _unsub, sessionVersion: _sv, emailKey: _ek, submissionKey: _sk, disabledAt: _da, ...safe }) => safe)(applicant),
       publicId: applicant.publicId,
       accessCode,
+      emailConfirmationSent,
       message:
         "Save your Tracking ID and Access Code — you'll need both to log in and manage this entry later. They will not be shown again.",
     },

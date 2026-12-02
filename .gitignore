@@ -83,3 +83,11 @@ data/
 /.csv
 /rektorenliste.pdf
 /pressestellen.pdf
+
+# Unrelated local directories and test outputs
+Valley/
+test-results/
+playwright-report/
+
+# Unsanitised student screenshots (contain phone numbers / meeting links) - never commit
+app/reviews-screnshots/

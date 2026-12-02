@@ -1,0 +1,5 @@
+Email,Name,University,Intake,Status
+ahmed@example.com,Ahmed Khan,TU Munich,Winter 2026,Waiting list
+SARA@Example.com,Sara Ali,"RWTH Aachen, Germany",Summer 2026,Submitted
+broken@@example,Bad Row,,,
+ahmed@example.com,Ahmed Duplicate,,,
